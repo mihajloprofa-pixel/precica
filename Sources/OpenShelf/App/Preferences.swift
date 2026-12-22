@@ -1,0 +1,235 @@
+import AppKit
+import Observation
+
+/// User settings, persisted in `UserDefaults`.
+@MainActor
+@Observable
+final class Preferences {
+    static let shared = Preferences()
+
+    private enum Key {
+        static let removeAfterDragOut = "removeAfterDragOut"
+        static let restoresShelves = "restoresShelves"
+        static let hidesDockedShelves = "hidesDockedShelves"
+        static let addsConversionResultsToShelf = "addsConversionResultsToShelf"
+        static let openWheelShortcut = "openWheelShortcut"
+        static let output = "outputSettings"
+        static let showsMenuBarIcon = "showsMenuBarIcon"
+        static let hiddenWheelFormats = "hiddenConvertWheelFormats"
+        static let notchShortcut = "notchShortcut"
+        static let clipboardShortcut = "clipboardShortcut"
+        static let opensNotchOnDrag = "opensNotchOnDrag"
+        static let keepsClipboard = "keepsClipboardHistory"
+        static let clipboardHours = "clipboardHistoryHours"
+        static let blockedWords = "clipboardBlockedWords"
+        static let blockedApps = "clipboardBlockedApps"
+        static let trashesOriginals = "trashesOriginalsAfterConversion"
+
+        static func trigger(_ kind: WheelKind) -> String {
+            switch kind {
+            case .convert: "convertWheelTrigger"
+            case .tools: "toolsWheelTrigger"
+            case .actions: "actionsWheelTrigger"
+            }
+        }
+    }
+
+    @ObservationIgnored private let defaults: UserDefaults
+
+    /// Modifier keys that open each wheel during a file drag.
+    private(set) var triggers: [WheelKind: NSEvent.ModifierFlags]
+
+    /// Remove files from a shelf once they have been dragged out of it.
+    var removeAfterDragOut: Bool {
+        didSet { defaults.set(removeAfterDragOut, forKey: Key.removeAfterDragOut) }
+    }
+
+    /// Reopen the shelves that were open when OpenShelf last quit.
+    var restoresShelves: Bool {
+        didSet { defaults.set(restoresShelves, forKey: Key.restoresShelves) }
+    }
+
+    /// Slide shelves docked to a screen edge out of the way, leaving a tab.
+    var hidesDockedShelves: Bool {
+        didSet { defaults.set(hidesDockedShelves, forKey: Key.hidesDockedShelves) }
+    }
+
+    /// Add a conversion's or tool's output back to the shelf it was started
+    /// from.
+    var addsConversionResultsToShelf: Bool {
+        didSet { defaults.set(addsConversionResultsToShelf, forKey: Key.addsConversionResultsToShelf) }
+    }
+
+    /// The global shortcut that opens a wheel for Finder's selection; nil is off.
+    var openWheelShortcut: KeyCombo? {
+        didSet { defaults.set(Self.encode(openWheelShortcut), forKey: Key.openWheelShortcut) }
+    }
+
+    /// Show OpenShelf's icon in the menu bar. With it hidden, Settings is
+    /// reached by opening OpenShelf again from Finder or Spotlight.
+    var showsMenuBarIcon: Bool {
+        didSet { defaults.set(showsMenuBarIcon, forKey: Key.showsMenuBarIcon) }
+    }
+
+    /// How the Convert wheel encodes what it writes (Settings → Output).
+    var output: OutputSettings {
+        didSet { defaults.set(output.stored, forKey: Key.output) }
+    }
+
+    /// Formats left off the Convert wheel, by kind of file (Settings → Wheels).
+    var hiddenWheelFormats: HiddenWheelFormats {
+        didSet { defaults.set(hiddenWheelFormats.stored, forKey: Key.hiddenWheelFormats) }
+    }
+
+    /// Opens the notch panel; nil is off.
+    var notchShortcut: KeyCombo? {
+        didSet { defaults.set(Self.encode(notchShortcut), forKey: Key.notchShortcut) }
+    }
+
+    /// Opens the clipboard history; nil is off.
+    var clipboardShortcut: KeyCombo? {
+        didSet { defaults.set(Self.encode(clipboardShortcut), forKey: Key.clipboardShortcut) }
+    }
+
+    /// Dragging files to the top centre of the screen opens the notch panel.
+    var opensNotchOnDrag: Bool {
+        didSet { defaults.set(opensNotchOnDrag, forKey: Key.opensNotchOnDrag) }
+    }
+
+    /// Whether new copies are remembered. Off is the menu's "pause".
+    var keepsClipboard: Bool {
+        didSet { defaults.set(keepsClipboard, forKey: Key.keepsClipboard) }
+    }
+
+    /// How long a copy that isn't pinned is kept.
+    var clipboardHours: Int {
+        didSet { defaults.set(clipboardHours, forKey: Key.clipboardHours) }
+    }
+
+    /// Comma-separated words; a window title or page address with one of
+    /// them is never remembered.
+    var blockedWords: String {
+        didSet { defaults.set(blockedWords, forKey: Key.blockedWords) }
+    }
+
+    /// Bundle identifiers of apps whose copies are never remembered.
+    var blockedApps: [String] {
+        didSet { defaults.set(blockedApps, forKey: Key.blockedApps) }
+    }
+
+    /// Move the original to the Trash once its conversion has been saved.
+    var trashesOriginals: Bool {
+        didSet { defaults.set(trashesOriginals, forKey: Key.trashesOriginals) }
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        var triggers: [WheelKind: NSEvent.ModifierFlags] = [:]
+        for kind in WheelKind.allCases {
+            let stored = NSEvent.ModifierFlags(rawValue: UInt(defaults.integer(forKey: Key.trigger(kind))))
+                .intersection(TriggerKey.relevantFlags)
+            triggers[kind] = stored.isEmpty ? Self.defaultTrigger(for: kind) : stored
+        }
+        self.triggers = triggers
+        removeAfterDragOut = defaults.bool(forKey: Key.removeAfterDragOut)
+        restoresShelves = defaults.object(forKey: Key.restoresShelves) as? Bool ?? true
+        hidesDockedShelves = defaults.object(forKey: Key.hidesDockedShelves) as? Bool ?? true
+        addsConversionResultsToShelf = defaults.object(forKey: Key.addsConversionResultsToShelf) as? Bool ?? true
+        openWheelShortcut = Self.decode(defaults.string(forKey: Key.openWheelShortcut))
+        output = OutputSettings.decode(defaults.string(forKey: Key.output))
+        hiddenWheelFormats = HiddenWheelFormats.decode(defaults.string(forKey: Key.hiddenWheelFormats))
+        showsMenuBarIcon = defaults.object(forKey: Key.showsMenuBarIcon) as? Bool ?? true
+        notchShortcut = Self.decode(defaults.string(forKey: Key.notchShortcut), fallback: .defaultNotch)
+        clipboardShortcut = Self.decode(defaults.string(forKey: Key.clipboardShortcut), fallback: .defaultClipboard)
+        opensNotchOnDrag = defaults.object(forKey: Key.opensNotchOnDrag) as? Bool ?? true
+        keepsClipboard = defaults.object(forKey: Key.keepsClipboard) as? Bool ?? true
+        clipboardHours = defaults.object(forKey: Key.clipboardHours) as? Int ?? 24
+        blockedWords = defaults.string(forKey: Key.blockedWords) ?? ClipboardGuard.defaultWords
+        blockedApps = defaults.stringArray(forKey: Key.blockedApps) ?? ClipboardGuard.defaultApps
+        trashesOriginals = defaults.bool(forKey: Key.trashesOriginals)
+    }
+
+    /// Stored as JSON, or "off" when the shortcut is turned off.
+    nonisolated static func encode(_ combo: KeyCombo?) -> String {
+        guard let combo, let data = try? JSONEncoder().encode(combo) else { return "off" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// Nothing stored (or something unreadable) means the default shortcut.
+    nonisolated static func decode(_ stored: String?, fallback: KeyCombo = .defaultOpenWheel) -> KeyCombo? {
+        guard let stored else { return fallback }
+        guard stored != "off" else { return nil }
+        guard let combo = try? JSONDecoder().decode(KeyCombo.self, from: Data(stored.utf8)), combo.isValid else {
+            return fallback
+        }
+        return combo
+    }
+
+    static func defaultTrigger(for kind: WheelKind) -> NSEvent.ModifierFlags {
+        switch kind {
+        case .convert: .shift
+        case .tools: [.shift, .option]
+        case .actions: .control
+        }
+    }
+
+    func trigger(for kind: WheelKind) -> NSEvent.ModifierFlags {
+        triggers[kind] ?? Self.defaultTrigger(for: kind)
+    }
+
+    func setTrigger(_ flags: NSEvent.ModifierFlags, for kind: WheelKind) {
+        triggers[kind] = flags
+        defaults.set(Int(flags.rawValue), forKey: Key.trigger(kind))
+    }
+
+    /// Wheels whose trigger is also used by another wheel; only one of them can open.
+    var conflictingWheels: Set<WheelKind> {
+        var conflicts: Set<WheelKind> = []
+        for kind in WheelKind.allCases {
+            for other in WheelKind.allCases where other != kind && trigger(for: other) == trigger(for: kind) {
+                conflicts.insert(kind)
+            }
+        }
+        return conflicts
+    }
+}
+
+/// A modifier key that can take part in a wheel trigger.
+enum TriggerKey: CaseIterable, Identifiable {
+    case control, option, shift, command
+
+    static let relevantFlags: NSEvent.ModifierFlags = [.control, .option, .shift, .command]
+
+    var id: Self { self }
+
+    var flag: NSEvent.ModifierFlags {
+        switch self {
+        case .control: .control
+        case .option: .option
+        case .shift: .shift
+        case .command: .command
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .control: "⌃"
+        case .option: "⌥"
+        case .shift: "⇧"
+        case .command: "⌘"
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .control: "Control"
+        case .option: "Option"
+        case .shift: "Shift"
+        case .command: "Command"
+        }
+    }
+
+    static func describe(_ flags: NSEvent.ModifierFlags) -> String {
+        allCases.filter { flags.contains($0.flag) }.map(\.symbol).joined()
+    }
+}
