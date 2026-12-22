@@ -20,7 +20,8 @@ struct NotchCatalogTests {
         #expect(titles([.video], [.mov, .zip], [.trim, .compressVideo]) == ["Skrati", "Smanji", "Konvertuj"])
         #expect(titles([.document], [.pdf, .docx, .zip], []) == ["U PDF", "U DOCX", "AirDrop"])
         #expect(titles([.spreadsheet], [.xlsx, .csv, .pdf, .zip], []) == ["U PDF", "U XLSX", "U CSV"])
-        #expect(titles([], [], []) == ["Kopirano", "QR kod", "Čist tekst"])
+        #expect(titles([], [], []) == ["Kopirano", "Snimak", "QR kod"])
+        #expect(NotchCatalog.forCopiedText.main.map(\.title) == ["QR kod", "Čist tekst", "Ćirilica/latinica"])
     }
 
     @Test func aMissingHelperIsOffered() {
@@ -160,5 +161,68 @@ struct FinishTests {
         }
         let edge = 0.12
         #expect(isRed(0.5, 0.5) && isRed(edge, edge) && isRed(1 - edge, edge) && isRed(edge, 1 - edge) && isRed(1 - edge, 1 - edge))
+    }
+}
+
+struct CaptureTests {
+    @Test func onlyOldCapturesAreDue() {
+        let now = Date.now
+        var ledger = CaptureLedger()
+        ledger.add(URL(fileURLWithPath: "/tmp/stari.png"), at: now.addingTimeInterval(-25 * 3600))
+        ledger.add(URL(fileURLWithPath: "/tmp/novi.png"), at: now.addingTimeInterval(-23 * 3600))
+        #expect(ledger.due(hours: 24, now: now).map(\.lastPathComponent) == ["stari.png"])
+        ledger.remove(URL(fileURLWithPath: "/tmp/stari.png"))
+        #expect(ledger.due(hours: 24, now: now).isEmpty)
+    }
+
+    @Test func movedCapturesAreForgotten() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
+        try Data([1]).write(to: file)
+        var ledger = CaptureLedger()
+        ledger.add(file, at: .distantPast)
+        ledger.forgetMissing()
+        #expect(ledger.contains(file))
+        try FileManager.default.removeItem(at: file)
+        ledger.forgetMissing()
+        #expect(!ledger.contains(file))
+    }
+}
+
+struct SnippetTests {
+    @Test(arguments: [
+        ("Ljubav i Njegoš, džep", "Љубав и Његош, џеп"),
+        ("Čačanski đak žuri šumom", "Чачански ђак жури шумом"),
+        ("LJUBAV", "ЉУБАВ"),
+        ("nadživeti injekciju", "надживети инјекцију"),
+        ("Tanjug, konjugacija", "Танјуг, конјугација"),
+        ("NJEGOŠ d.o.o.", "ЊЕГОШ д.о.о."),
+    ]) func bothScripts(latin: String, cyrillic: String) {
+        #expect(Transliterator.toCyrillic(latin) == cyrillic)
+        #expect(Transliterator.toLatin(cyrillic) == latin)
+        #expect(Transliterator.switched(cyrillic) == latin)
+    }
+
+    @Test func linksAndForeignWordsStay() {
+        #expect(Transliterator.toCyrillic("Piši na ana@primer.rs ili https://primer.rs/a") == "Пиши на ana@primer.rs или https://primer.rs/a")
+        #expect(Transliterator.toCyrillic("WhatsApp, primer.rs.") == "WhatsApp, primer.rs.")
+        #expect(Transliterator.toCyrillic("c\u{030C}aj") == "чај")
+    }
+
+    @MainActor @Test func textsAreStoredEncrypted() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let vault = ClipboardVault(folder: folder, key: SymmetricKey(size: .bits256))
+        let store = SnippetStore()
+        store.open(vault)
+        var snippet = Snippet(title: "Adresa", text: "Tajna ulica 5")
+        #expect(store.save(snippet))
+        snippet.text = "Tajna ulica 7"
+        #expect(store.save(snippet))
+        #expect(vault.loadSnippets() == [snippet])
+        #expect(try Data(contentsOf: folder.appendingPathComponent("snippets.bin")).range(of: Data("Tajna".utf8)) == nil)
+        // Another key: the file is set aside, not replaced.
+        #expect(ClipboardVault(folder: folder, key: SymmetricKey(size: .bits256)).loadSnippets().isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).contains { $0.hasPrefix("snippets-") })
+        #expect(store.remove(snippet) && store.items.isEmpty)
     }
 }

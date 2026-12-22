@@ -90,9 +90,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         GlobalHotKey.clipboard.onPress = { [weak self] in
             self?.notch.toggleClipboard()
         }
+        GlobalHotKey.capture.onPress = { [weak self] in
+            self?.notch.capture()
+        }
+        GlobalHotKey.snippets.onPress = { [weak self] in
+            self?.notch.toggleSnippets()
+        }
+        ScreenCapturer.shared.onCaptured = { [weak self] file in
+            self?.notch.captured(file)
+        }
         let isNotchFree = GlobalHotKey.notch.register(Preferences.shared.notchShortcut)
         let isClipboardFree = GlobalHotKey.clipboard.register(Preferences.shared.clipboardShortcut)
-        if !isNotchFree || !isClipboardFree {
+        let isCaptureFree = GlobalHotKey.capture.register(Preferences.shared.captureShortcut)
+        let areSnippetsFree = GlobalHotKey.snippets.register(Preferences.shared.snippetsShortcut)
+        if !isNotchFree || !isClipboardFree || !isCaptureFree || !areSnippetsFree {
             ToastController.shared.show(
                 Toast(systemImage: "keyboard", title: "Prečica je zauzeta", subtitle: "Promeni je u Podešavanjima, kartica Notch"),
                 for: .seconds(5)
@@ -105,15 +116,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.notch.fileDragReleased()
         }
         ConversionRunner.shared.onFinished = { [weak self] saved, sources, shelf, replacesOriginals in
+            ScreenCapturer.shared.noteOutputs(saved, from: sources)
             // Jobs started on a shelf put their results there instead.
             guard shelf == nil else { return }
             self?.notch.jobFinished(saved: saved, sources: sources, replacesOriginals: replacesOriginals)
         }
         EditorWindowController.onFinished = { [weak self] saved, sources, shelf in
+            ScreenCapturer.shared.noteOutputs(saved, from: sources)
             guard shelf == nil else { return }
             self?.notch.jobFinished(saved: saved, sources: sources, replacesOriginals: false)
         }
         ClipboardHistory.shared.start()
+        SnippetStore.shared.start()
+        ScreenCapturer.shared.start()
     }
 
     /// The files selected on a shelf with the keyboard, else in Finder when

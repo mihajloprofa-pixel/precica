@@ -31,6 +31,22 @@ final class NotchPanel: NSPanel {
         frameRect
     }
 
+    /// The app has no Edit menu in front, so its shortcuts are handled here.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == .command {
+            let action: Selector? = switch event.charactersIgnoringModifiers?.lowercased() {
+            case "v": #selector(NSText.paste(_:))
+            case "c": #selector(NSText.copy(_:))
+            case "x": #selector(NSText.cut(_:))
+            case "a": #selector(NSText.selectAll(_:))
+            case "z": Selector(("undo:"))
+            default: nil
+            }
+            if let action, firstResponder is NSText, NSApp.sendAction(action, to: nil, from: self) { return true }
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown, keyDownHandler?(event) == true { return }
         super.sendEvent(event)

@@ -34,7 +34,7 @@ final class ClipboardHistory {
 
     func start() {
         guard timer == nil else { return }
-        if let key = VaultKey.load() {
+        if let key = VaultKey.current {
             let vault = ClipboardVault(folder: ClipboardVault.defaultFolder, key: key)
             self.vault = vault
             items = vault.loadItems()

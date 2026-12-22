@@ -41,6 +41,29 @@ final class NotchController {
         }
     }
 
+    func toggleSnippets() {
+        if model.isPresented, panel.isKeyWindow, model.page == .snippets {
+            close()
+        } else {
+            showSnippets()
+            present(takingKeyboard: true)
+        }
+    }
+
+    private func showSnippets() {
+        model.query = ""
+        model.clipIndex = 0
+        model.page = .snippets
+    }
+
+    /// Whether text was copied in the last two minutes, so it's probably what
+    /// the panel was opened for.
+    private var hasFreshText: Bool {
+        guard let date = ClipboardHistory.shared.lastCopyDate, Date.now.timeIntervalSince(date) < 120 else { return false }
+        let pasteboard = NSPasteboard.general
+        return pasteboard.availableType(from: [.fileURL]) == nil && pasteboard.availableType(from: [.string]) != nil
+    }
+
     private func showCards(for urls: [URL]) {
         let tools = ExternalTools.current
         let formats = urls.isEmpty ? [] : ConversionCatalog.formats(for: urls, tools: tools)
@@ -56,6 +79,7 @@ final class NotchController {
             tools: FileTool.available(for: urls, tools: tools),
             helper: helper
         )
+        if urls.isEmpty, hasFreshText { model.cards = NotchCatalog.forCopiedText }
         model.showsMore = false
         model.highlight = nil
         model.page = .cards
@@ -150,7 +174,16 @@ final class NotchController {
             withRealFiles(urls) { AirDrop.send($0) }
         case .plainText:
             close()
-            pastePlainText()
+            pasteCopiedText(TextCleaner.clean)
+        case .transliterate:
+            close()
+            pasteCopiedText(Transliterator.switched)
+        case .capture:
+            capture()
+        case .snippets:
+            showSnippets()
+        case .saveSnippet:
+            edit(Snippet(title: "", text: NSPasteboard.general.string(forType: .string) ?? ""), isNew: true)
         case .newShelf:
             close()
             onNewShelf?()
@@ -174,12 +207,84 @@ final class NotchController {
         }
     }
 
-    private func pastePlainText() {
+    /// Pastes the copied text changed by `change`.
+    private func pasteCopiedText(_ change: (String) -> String) {
         guard let text = NSPasteboard.general.string(forType: .string), !TextCleaner.clean(text).isEmpty else {
             ToastController.shared.show(Toast(systemImage: "doc.on.clipboard", title: "Nema kopiranog teksta"))
             return
         }
-        ClipboardHistory.shared.putDerivedText(TextCleaner.clean(text))
+        ClipboardHistory.shared.putDerivedText(change(text))
+        Paster.paste()
+    }
+
+    // MARK: Screenshots
+
+    func capture() {
+        close()
+        Task {
+            // So the panel isn't in the picture.
+            try? await Task.sleep(for: .milliseconds(250))
+            ScreenCapturer.shared.capture()
+        }
+    }
+
+    func captured(_ file: URL) {
+        var result = NotchResult(saved: [file], originals: [])
+        result.isCapture = true
+        show(result)
+    }
+
+    func openCapture(in tool: FileTool) {
+        guard let result = model.result else { return }
+        close()
+        onCommand?(.tool(tool), result.saved)
+    }
+
+    func keepCapture() {
+        guard let file = model.result?.saved.first else { return }
+        ScreenCapturer.shared.keep(file)
+        close()
+        ToastController.shared.show(Toast(systemImage: "checkmark", title: "Snimak ostaje"))
+    }
+
+    func trashCapture() {
+        guard let result = model.result else { return }
+        guard !Originals.trash(result.saved).isEmpty else {
+            ToastController.shared.show(Toast(systemImage: "exclamationmark.triangle", title: "Snimak nije premešten u Trash"), for: .seconds(3))
+            return
+        }
+        close()
+        ToastController.shared.show(Toast(systemImage: "trash", title: "Snimak je u Trash-u"))
+    }
+
+    // MARK: Saved texts
+
+    func edit(_ snippet: Snippet, isNew: Bool) {
+        model.draft = snippet
+        model.isNewDraft = isNew
+        model.page = .snippetEditor
+    }
+
+    func saveDraft() {
+        guard !model.draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        finishDraft(SnippetStore.shared.save(model.draft))
+    }
+
+    func removeDraft() {
+        finishDraft(SnippetStore.shared.remove(model.draft))
+    }
+
+    private func finishDraft(_ isStored: Bool) {
+        guard isStored else {
+            ToastController.shared.show(Toast(systemImage: "exclamationmark.triangle", title: "Tekst nije sačuvan"), for: .seconds(3))
+            return
+        }
+        showSnippets()
+    }
+
+    func use(_ snippet: Snippet) {
+        ClipboardHistory.shared.putDerivedText(snippet.text)
+        close()
         Paster.paste()
     }
 
@@ -251,7 +356,11 @@ final class NotchController {
     }
 
     private func showResult(saved: [URL], originals: [URL], trashed: [TrashedFile] = []) {
-        model.result = NotchResult(saved: saved, originals: originals, trashed: trashed)
+        show(NotchResult(saved: saved, originals: originals, trashed: trashed))
+    }
+
+    private func show(_ result: NotchResult) {
+        model.result = result
         model.page = .result
         present(takingKeyboard: false)
         scheduleResultClose()
@@ -279,7 +388,16 @@ final class NotchController {
 
     func copyResult() {
         guard let result = model.result else { return }
-        FileActions.copyFiles(result.saved)
+        if result.isCapture, let file = result.saved.first, let png = try? Data(contentsOf: file) {
+            // The picture for a message, the file for Finder.
+            let item = NSPasteboardItem()
+            item.setData(png, forType: .png)
+            item.setString(file.absoluteString, forType: .fileURL)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.writeObjects([item])
+        } else {
+            FileActions.copyFiles(result.saved)
+        }
         close()
         ToastController.shared.show(Toast(systemImage: "doc.on.doc", title: "Kopirano"))
     }
@@ -409,7 +527,8 @@ final class NotchController {
         switch model.page {
         case .clipboard: return handleClipboardKey(event, key: key)
         case .cards, .formats, .papers: return handleCardKey(event, key: key)
-        case .qr, .result: return false
+        case .snippets: return handleSnippetKey(event, key: key)
+        case .qr, .result, .snippetEditor: return false
         }
     }
 
@@ -419,7 +538,9 @@ final class NotchController {
         case .formats, .papers:
             model.highlight = nil
             model.page = .cards
-        case .cards, .clipboard, .qr, .result:
+        case .snippetEditor:
+            showSnippets()
+        case .cards, .clipboard, .qr, .result, .snippets:
             close()
         }
     }
@@ -473,6 +594,23 @@ final class NotchController {
             ClipboardHistory.shared.remove(clips[index])
         default:
             return false
+        }
+        return true
+    }
+
+    private func handleSnippetKey(_ event: NSEvent, key: Int) -> Bool {
+        let snippets = model.snippets
+        if event.modifierFlags.contains(.command), let number = Self.number(for: key) {
+            if number <= snippets.count { use(snippets[number - 1]) }
+            return true
+        }
+        guard !snippets.isEmpty else { return false }
+        let index = min(model.clipIndex, snippets.count - 1)
+        switch key {
+        case kVK_DownArrow: model.clipIndex = min(index + 1, snippets.count - 1)
+        case kVK_UpArrow: model.clipIndex = max(index - 1, 0)
+        case kVK_Return, kVK_ANSI_KeypadEnter: use(snippets[index])
+        default: return false
         }
         return true
     }

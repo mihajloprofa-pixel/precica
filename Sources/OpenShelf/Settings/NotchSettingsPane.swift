@@ -16,6 +16,12 @@ struct NotchSettingsPane: View {
                 LabeledContent("Kopirano") {
                     ShortcutRecorder(combo: $preferences.clipboardShortcut, hotKey: .clipboard, standard: .defaultClipboard)
                 }
+                LabeledContent("Snimak ekrana") {
+                    ShortcutRecorder(combo: $preferences.captureShortcut, hotKey: .capture, standard: .defaultCapture)
+                }
+                LabeledContent("Gotovi tekstovi") {
+                    ShortcutRecorder(combo: $preferences.snippetsShortcut, hotKey: .snippets, standard: .defaultSnippets)
+                }
                 Toggle("Otvori kad prevučem fajl do vrha ekrana", isOn: $preferences.opensNotchOnDrag)
             }
             Section {
@@ -45,6 +51,22 @@ struct NotchSettingsPane: View {
                 Text("Istorija kopiranja")
             } footer: {
                 Text("Reči razdvoj zarezom. Proveravaju se naslov prozora i adresa stranice, na primer Ordino. Istorija je šifrovana i ostaje na ovom Macu.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Premesti u Trash posle 24 sata", isOn: $preferences.trashesCaptures)
+                LabeledContent("Snimanje ekrana") {
+                    if ScreenAccess.isAllowed {
+                        Text("Dozvoljeno")
+                    } else {
+                        Button("Dozvoli…") { ScreenAccess.ask() }
+                    }
+                }
+            } header: {
+                Text("Snimci ekrana")
+            } footer: {
+                Text("Čuvaju se u Pictures, Precica snimci. Snimak sa dugmetom Zadrži ostaje.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

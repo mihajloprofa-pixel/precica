@@ -16,6 +16,14 @@ enum NotchAction: Hashable, Sendable {
     case qr
     /// Pastes what's copied without formatting.
     case plainText
+    /// Takes a screenshot.
+    case capture
+    /// Shows the saved texts.
+    case snippets
+    /// Saves what's copied as a new text.
+    case saveSnippet
+    /// Pastes what's copied in the other script.
+    case transliterate
     case newShelf
     /// Opens Settings where a free helper tool is installed.
     case install(ExtraTool)
@@ -45,17 +53,30 @@ enum NotchCatalog {
 
     static let mainCount = 3
 
+    private static let clipboardCard = NotchCard(title: "Kopirano", symbolName: "list.clipboard", action: .clipboard)
+    private static let qrCard = NotchCard(title: "QR kod", symbolName: "qrcode", action: .qr)
+    private static let captureCard = NotchCard(title: "Snimak", symbolName: "camera.viewfinder", action: .capture)
+    private static let textCards = [
+        NotchCard(title: "Čist tekst", symbolName: "textformat", action: .plainText),
+        NotchCard(title: "Ćirilica/latinica", symbolName: "character.book.closed", action: .transliterate),
+    ]
+    private static let screenCards = [
+        NotchCard(title: "Nova polica", symbolName: "tray", action: .newShelf),
+        NotchCard(title: "Podešavanja", symbolName: "gearshape", action: .settings),
+    ]
+    private static let snippetsCard = NotchCard(title: "Gotovi tekstovi", symbolName: "text.quote", action: .snippets)
+    private static let saveSnippetCard = NotchCard(title: "Sačuvaj tekst", symbolName: "text.badge.plus", action: .saveSnippet)
+
     /// With nothing selected: what works on the clipboard and the screen.
     static let withoutFiles = Cards(
-        main: [
-            NotchCard(title: "Kopirano", symbolName: "list.clipboard", action: .clipboard),
-            NotchCard(title: "QR kod", symbolName: "qrcode", action: .qr),
-            NotchCard(title: "Čist tekst", symbolName: "textformat", action: .plainText),
-        ],
-        more: [
-            NotchCard(title: "Nova polica", symbolName: "tray", action: .newShelf),
-            NotchCard(title: "Podešavanja", symbolName: "gearshape", action: .settings),
-        ]
+        main: [clipboardCard, captureCard, qrCard],
+        more: [snippetsCard] + textCards + [saveSnippetCard] + screenCards
+    )
+
+    /// Right after copying text: what can be done with it.
+    static let forCopiedText = Cards(
+        main: [qrCard] + textCards,
+        more: [saveSnippetCard, snippetsCard, clipboardCard, captureCard] + screenCards
     )
 
     /// - Parameters:

@@ -43,7 +43,7 @@ struct NotchView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            if model.page == .formats || model.page == .papers {
+            if [.formats, .papers, .snippetEditor].contains(model.page) {
                 Button { controller.goBack() } label: { Image(systemName: "chevron.left") }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Nazad")
@@ -69,6 +69,8 @@ struct NotchView: View {
         case .clipboard: ClipboardPage(model: model, controller: controller)
         case .qr: QRPage(model: model, controller: controller)
         case .result: ResultPage(model: model, controller: controller)
+        case .snippets: SnippetsPage(model: model, controller: controller)
+        case .snippetEditor: SnippetEditorPage(model: model, controller: controller)
         }
     }
 
@@ -230,7 +232,7 @@ private struct ClipboardPage: View {
     }
 }
 
-private struct NoticeRow: View {
+struct NoticeRow: View {
     let text: String
     var button: String?
     var action: () -> Void = {}
@@ -383,25 +385,52 @@ private struct ResultPage: View {
                         }
                     }
                 }
-                HStack(spacing: 8) {
-                    Button("AirDrop") { controller.airDropResult() }
-                    Button("Kopiraj") { controller.copyResult() }
-                    Button("Prikaži") { controller.revealResult() }
-                    Spacer(minLength: 0)
-                    if !result.trashed.isEmpty {
-                        Button("Vrati original") { controller.restoreOriginals() }
+                if result.isCapture {
+                    captureButtons(result)
+                } else {
+                    HStack(spacing: 8) {
+                        Button("AirDrop") { controller.airDropResult() }
+                        Button("Kopiraj") { controller.copyResult() }
+                        Button("Prikaži") { controller.revealResult() }
+                        Spacer(minLength: 0)
+                        if !result.trashed.isEmpty {
+                            Button("Vrati original") { controller.restoreOriginals() }
+                        }
+                        if !result.originals.isEmpty {
+                            Button(result.originals.count == 1 ? "Obriši original" : "Obriši originale") { controller.trashOriginals() }
+                        }
                     }
-                    if !result.originals.isEmpty {
-                        Button(result.originals.count == 1 ? "Obriši original" : "Obriši originale") { controller.trashOriginals() }
-                    }
+                    .buttonStyle(NotchButtonStyle())
                 }
-                .buttonStyle(NotchButtonStyle())
             }
         }
     }
+
+    private func captureButtons(_ result: NotchResult) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Button("AirDrop") { controller.airDropResult() }
+                Button("Kopiraj") { controller.copyResult() }
+                Button("Označi") { controller.openCapture(in: .annotate) }
+                Button("Zamuti") { controller.openCapture(in: .redact) }
+                Button("Prikaži") { controller.revealResult() }
+                Spacer(minLength: 0)
+                Button("Obriši") { controller.trashCapture() }
+            }
+            if let file = result.saved.first, ScreenCapturer.shared.isTemporary(file) {
+                HStack(spacing: 8) {
+                    Text("Ide u Trash za \(ScreenCapturer.keptHours) sata.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.7))
+                    Button("Zadrži") { controller.keepCapture() }
+                }
+            }
+        }
+        .buttonStyle(NotchButtonStyle())
+    }
 }
 
-private struct NotchButtonStyle: ButtonStyle {
+struct NotchButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {

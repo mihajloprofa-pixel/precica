@@ -15,6 +15,10 @@ struct KeyCombo: Equatable, Codable, Sendable {
     static let defaultNotch = KeyCombo(keyCode: UInt32(kVK_Space), modifiers: [.shift, .command], keyName: "Space")
     /// Opens the clipboard history: ⇧⌘V, as in the earlier ClipHistory app.
     static let defaultClipboard = KeyCombo(keyCode: UInt32(kVK_ANSI_V), modifiers: [.shift, .command], keyName: "V")
+    /// Takes a screenshot: ⇧⌘2, next to macOS's own ⇧⌘3 to 5.
+    static let defaultCapture = KeyCombo(keyCode: UInt32(kVK_ANSI_2), modifiers: [.shift, .command], keyName: "2")
+    /// Opens the saved texts. Clear of Rectangle's ⌃⌥ letters.
+    static let defaultSnippets = KeyCombo(keyCode: UInt32(kVK_ANSI_S), modifiers: [.control, .option], keyName: "S")
     static let defaultOpenWheel = KeyCombo(keyCode: UInt32(kVK_Space), modifiers: [.control, .option], keyName: "Space")
 
     init(keyCode: UInt32, modifiers: NSEvent.ModifierFlags, keyName: String) {
@@ -112,6 +116,8 @@ final class GlobalHotKey {
     static let shared = GlobalHotKey(number: 1)
     static let notch = GlobalHotKey(number: 2)
     static let clipboard = GlobalHotKey(number: 3)
+    static let capture = GlobalHotKey(number: 4)
+    static let snippets = GlobalHotKey(number: 5)
 
     private let number: UInt32
 
@@ -124,6 +130,8 @@ final class GlobalHotKey {
         case 1: shared
         case 2: notch
         case 3: clipboard
+        case 4: capture
+        case 5: snippets
         default: nil
         }
     }

@@ -18,6 +18,9 @@ final class Preferences {
         static let hiddenWheelFormats = "hiddenConvertWheelFormats"
         static let notchShortcut = "notchShortcut"
         static let clipboardShortcut = "clipboardShortcut"
+        static let captureShortcut = "captureShortcut"
+        static let snippetsShortcut = "snippetsShortcut"
+        static let trashesCaptures = "trashesCaptures"
         static let opensNotchOnDrag = "opensNotchOnDrag"
         static let keepsClipboard = "keepsClipboardHistory"
         static let clipboardHours = "clipboardHistoryHours"
@@ -91,6 +94,21 @@ final class Preferences {
         didSet { defaults.set(Self.encode(clipboardShortcut), forKey: Key.clipboardShortcut) }
     }
 
+    /// Takes a screenshot; nil is off.
+    var captureShortcut: KeyCombo? {
+        didSet { defaults.set(Self.encode(captureShortcut), forKey: Key.captureShortcut) }
+    }
+
+    /// Opens the saved texts; nil is off.
+    var snippetsShortcut: KeyCombo? {
+        didSet { defaults.set(Self.encode(snippetsShortcut), forKey: Key.snippetsShortcut) }
+    }
+
+    /// Screenshots made here go to the Trash after a day.
+    var trashesCaptures: Bool {
+        didSet { defaults.set(trashesCaptures, forKey: Key.trashesCaptures) }
+    }
+
     /// Dragging files to the top centre of the screen opens the notch panel.
     var opensNotchOnDrag: Bool {
         didSet { defaults.set(opensNotchOnDrag, forKey: Key.opensNotchOnDrag) }
@@ -141,6 +159,9 @@ final class Preferences {
         showsMenuBarIcon = defaults.object(forKey: Key.showsMenuBarIcon) as? Bool ?? true
         notchShortcut = Self.decode(defaults.string(forKey: Key.notchShortcut), fallback: .defaultNotch)
         clipboardShortcut = Self.decode(defaults.string(forKey: Key.clipboardShortcut), fallback: .defaultClipboard)
+        captureShortcut = Self.decode(defaults.string(forKey: Key.captureShortcut), fallback: .defaultCapture)
+        snippetsShortcut = Self.decode(defaults.string(forKey: Key.snippetsShortcut), fallback: .defaultSnippets)
+        trashesCaptures = defaults.object(forKey: Key.trashesCaptures) as? Bool ?? true
         opensNotchOnDrag = defaults.object(forKey: Key.opensNotchOnDrag) as? Bool ?? true
         keepsClipboard = defaults.object(forKey: Key.keepsClipboard) as? Bool ?? true
         clipboardHours = defaults.object(forKey: Key.clipboardHours) as? Int ?? 24

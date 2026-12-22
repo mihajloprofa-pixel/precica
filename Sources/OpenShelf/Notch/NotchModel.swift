@@ -9,6 +9,8 @@ struct NotchResult: Equatable {
     var originals: [URL]
     /// Originals already in the Trash, with where each came from.
     var trashed: [TrashedFile] = []
+    /// A screenshot: it can be marked up, kept or deleted.
+    var isCapture = false
 }
 
 struct TrashedFile: Equatable, Sendable {
@@ -20,7 +22,7 @@ struct TrashedFile: Equatable, Sendable {
 @Observable
 final class NotchModel {
     enum Page: Equatable {
-        case cards, formats, papers, clipboard, qr, result
+        case cards, formats, papers, clipboard, qr, result, snippets, snippetEditor
     }
 
     var page = Page.cards
@@ -41,6 +43,10 @@ final class NotchModel {
     }
     var clipIndex = 0
 
+    /// The text open in the editor.
+    var draft = Snippet(title: "", text: "")
+    var isNewDraft = true
+
     var qrText = ""
     var result: NotchResult?
 
@@ -55,7 +61,7 @@ final class NotchModel {
         case .cards: topCards + (showsMore ? cards.more : [])
         case .formats: NotchCatalog.formatCards(formats)
         case .papers: NotchCatalog.paperCards
-        case .clipboard, .qr, .result: []
+        case .clipboard, .qr, .result, .snippets, .snippetEditor: []
         }
     }
 
@@ -63,15 +69,21 @@ final class NotchModel {
         ClipRules.ordered(ClipboardHistory.shared.items).filter { $0.matches(query) }
     }
 
+    var snippets: [Snippet] {
+        SnippetStore.shared.items.filter { $0.matches(query) }
+    }
+
     var heading: String {
         switch page {
-        case .cards where urls.isEmpty: "Ništa nije selektovano"
+        case .cards where urls.isEmpty: cards == NotchCatalog.forCopiedText ? "Kopiran tekst" : "Ništa nije selektovano"
         case .cards: Self.name(of: urls)
         case .formats: "Konvertuj \(Self.name(of: urls))"
         case .papers: "Format strane"
         case .clipboard: "Kopirano"
         case .qr: "QR kod"
-        case .result: "Gotovo"
+        case .result: result?.isCapture == true ? "Snimak ekrana" : "Gotovo"
+        case .snippets: "Gotovi tekstovi"
+        case .snippetEditor: isNewDraft ? "Novi tekst" : "Izmeni tekst"
         }
     }
 
