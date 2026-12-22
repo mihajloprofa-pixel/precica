@@ -110,7 +110,12 @@ struct StorageTests {
 
     /// Remove All and the settings it resets cover the Homebrew cask's zap
     /// list, so both ways of uninstalling leave the same behind.
-    @Test func removeAllCoversTheCasksZapList() throws {
+    @Test(.enabled("Prečica has no Homebrew cask") {
+        FileManager.default.fileExists(atPath: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Casks/openshelf.rb").path)
+    })
+    func removeAllCoversTheCasksZapList() throws {
         let cask = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Casks/openshelf.rb")

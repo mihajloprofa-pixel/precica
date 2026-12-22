@@ -179,7 +179,7 @@ final class NotchController {
             ToastController.shared.show(Toast(systemImage: "doc.on.clipboard", title: "Nema kopiranog teksta"))
             return
         }
-        FileActions.copyText(TextCleaner.clean(text))
+        ClipboardHistory.shared.putDerivedText(TextCleaner.clean(text))
         Paster.paste()
     }
 

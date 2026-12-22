@@ -75,6 +75,12 @@ struct ClipboardTests {
         #expect(verdict("com.apple.Notes", title: "x", types: ["org.nspasteboard.ConcealedType"]) == .blocked)
     }
 
+    @Test func oneBlockedAppIsEnough() {
+        #expect(ClipboardGuard.strictest([.allowed, .blocked, .needsAccess]) == .blocked)
+        #expect(ClipboardGuard.strictest([.allowed, .needsAccess]) == .needsAccess)
+        #expect(ClipboardGuard.strictest([.allowed]) == .allowed)
+    }
+
     @Test func theVaultIsEncrypted() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -136,9 +142,11 @@ struct FinishTests {
         let page = try #require(document.page(at: 0))
         page.setBounds(CGRect(x: 50, y: 60, width: 300, height: 500), for: .cropBox)
         page.rotation = rotation
-        #expect(document.write(to: url))
+        // PDFKit won't write a turned page over the file it is reading.
+        let turned = folder.appendingPathComponent("b.pdf")
+        #expect(document.write(to: turned))
 
-        let output = try PDFPageSize.resizeNow(url, to: .a4)
+        let output = try PDFPageSize.resizeNow(turned, to: .a4)
         let result = try #require(PDFDocument(url: output)?.page(at: 0))
         let size = result.bounds(for: .mediaBox).size
         let isWide = rotation % 180 != 0

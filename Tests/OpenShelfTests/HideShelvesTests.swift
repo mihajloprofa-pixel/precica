@@ -125,7 +125,7 @@ struct HideShelvesTests {
         let manager = ShelfManager(storeURL: store)
         defer { manager.closeAll() }
         let shelf = manager.newShelf(with: try files(2), near: try nearRightEdge())
-        let controller = try #require(controller(for: shelf))
+        let controller = try #require(self.controller(for: shelf))
         #expect(shelf.dockedEdge == .right)
         let frame = controller.frameShown
 
@@ -141,7 +141,7 @@ struct HideShelvesTests {
             let manager = ShelfManager(storeURL: store)
             defer { manager.closeAll() }
             let shelf = manager.newShelf(with: try files(2), near: try nearRightEdge())
-            let controller = try #require(controller(for: shelf))
+            let controller = try #require(self.controller(for: shelf))
             let shown = controller.frameShown
             controller.tuckBehindEdge()
             #expect(controller.isTucked && controller.isEdgeTabVisible && !controller.isPanelVisible)
@@ -166,7 +166,7 @@ struct HideShelvesTests {
             let manager = ShelfManager(storeURL: store)
             defer { manager.closeAll() }
             let shelf = manager.newShelf(with: try files(1), near: try nearRightEdge())
-            let controller = try #require(controller(for: shelf))
+            let controller = try #require(self.controller(for: shelf))
             controller.tuckBehindEdge()
             manager.hideAll()
 

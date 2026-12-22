@@ -61,7 +61,7 @@ run: app
 	open "$(APP_BUNDLE)"
 
 test:
-	swift test
+	sh scripts/test.sh
 
 clean:
 	rm -rf .build $(BUILD_DIR)

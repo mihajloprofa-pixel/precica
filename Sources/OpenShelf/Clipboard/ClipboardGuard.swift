@@ -51,6 +51,11 @@ enum ClipboardGuard {
         return .allowed
     }
 
+    static func strictest(_ verdicts: [Verdict]) -> Verdict {
+        if verdicts.contains(.blocked) { return .blocked }
+        return verdicts.contains(.needsAccess) ? .needsAccess : .allowed
+    }
+
     static func words(in text: String) -> [String] {
         text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }

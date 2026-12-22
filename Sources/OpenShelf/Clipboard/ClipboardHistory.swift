@@ -22,6 +22,11 @@ final class ClipboardHistory {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var changeCount = 0
     @ObservationIgnored private var lastPurge = Date.distantPast
+    /// The app in front at the last look. A copy made just before switching
+    /// apps may be its, so both have to be allowed.
+    @ObservationIgnored private var lastApp: NSRunningApplication?
+    /// When something was last copied by hand, remembered or not.
+    @ObservationIgnored private(set) var lastCopyDate: Date?
 
     private init() {
         thumbnails.countLimit = 60
@@ -52,23 +57,31 @@ final class ClipboardHistory {
 
     private func check() {
         if Date.now.timeIntervalSince(lastPurge) > 60 { purge() }
+        let app = NSWorkspace.shared.frontmostApplication
+        let previousApp = lastApp
+        lastApp = app
         let pasteboard = NSPasteboard.general
         guard pasteboard.changeCount != changeCount else { return }
         changeCount = pasteboard.changeCount
+        lastCopyDate = .now
         guard Preferences.shared.keepsClipboard else { return }
 
-        let app = NSWorkspace.shared.frontmostApplication
         let types = (pasteboard.types ?? []).map(\.rawValue)
-        let verdict = ClipboardGuard.verdict(
-            types: types,
-            source: ClipboardGuard.Source(
-                bundleID: app?.bundleIdentifier,
-                windowTitle: app.flatMap { ClipboardGuard.windowTitle(ofApp: $0.processIdentifier) },
-                pageAddress: pasteboard.string(forType: ClipboardGuard.sourceURLType)
-            ),
-            words: ClipboardGuard.words(in: Preferences.shared.blockedWords),
-            apps: Preferences.shared.blockedApps
-        )
+        let address = pasteboard.string(forType: ClipboardGuard.sourceURLType)
+        var apps = [app]
+        if let previousApp, previousApp != app { apps.append(previousApp) }
+        let verdict = ClipboardGuard.strictest(apps.map { app in
+            ClipboardGuard.verdict(
+                types: types,
+                source: ClipboardGuard.Source(
+                    bundleID: app?.bundleIdentifier,
+                    windowTitle: app.flatMap { ClipboardGuard.windowTitle(ofApp: $0.processIdentifier) },
+                    pageAddress: address
+                ),
+                words: ClipboardGuard.words(in: Preferences.shared.blockedWords),
+                apps: Preferences.shared.blockedApps
+            )
+        })
         needsAccess = verdict == .needsAccess
         guard verdict == .allowed, let content = read(pasteboard) else { return }
         items = ClipRules.adding(ClipItem(content: content, date: .now, appName: app?.localizedName), to: items)
@@ -124,6 +137,15 @@ final class ClipboardHistory {
         items = ClipRules.adding(moved, to: items)
         save()
         return true
+    }
+
+    /// Puts text made from the current copy on the pasteboard without
+    /// remembering it: the copy it came from may be from a blocked page.
+    func putDerivedText(_ text: String) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        changeCount = pasteboard.changeCount
     }
 
     func togglePin(_ item: ClipItem) {

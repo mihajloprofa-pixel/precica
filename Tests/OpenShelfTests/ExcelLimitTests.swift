@@ -52,7 +52,7 @@ struct ExcelLimitTests {
             try ExcelLimit.check(rows: 1_048_577)
             Issue.record("one row too many was accepted")
         } catch {
-            #expect(error.localizedDescription == "Excel holds up to 1,048,576 rows; this has 1,048,577. Save as CSV instead.")
+            #expect(error.localizedDescription == "Excel holds up to \(1_048_576.formatted()) rows; this has \(1_048_577.formatted()). Save as CSV instead.")
         }
     }
 

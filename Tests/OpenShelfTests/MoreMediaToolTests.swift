@@ -121,7 +121,7 @@ struct MoreMediaToolTests {
             try FitSizePlan.make(bytes: 1_000_000, duration: 3600, hasVideo: true)
         } throws: { error in
             let message = error.localizedDescription
-            return message.hasPrefix("Too long to fit in 1 MB.") && message.hasSuffix("It needs at least 77.7 MB.")
+            return message.hasPrefix("Too long to fit in 1 MB.") && message.hasSuffix("It needs at least \(77.7.formatted()) MB.")
         }
         // Sound alone needs far less.
         #expect(throws: Never.self) { try FitSizePlan.make(bytes: 20_000_000, duration: 3600, hasVideo: false) }
