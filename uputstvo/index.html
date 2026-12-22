@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="sr-Latn"><head><meta charset="utf-8">
+<title>Uputstvo za Prečicu</title>
+<meta name="claude:search" content="Uputstvo na srpskom za Mac aplikaciju Prečica, sa slikama svakog dela. Objašnjava instalaciju, dozvole, prečice na tastaturi, pretvaranje fajlova, snimke ekrana, prozore, istoriju kopiranja, gotove tekstove i podešavanja. Ledenoplave slike aplikacije, numerisani koraci. User guide, manual, how-to.">
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#12283d;--navy:#17395a;--ice:#d3e8fb;--line:#c3d3e0;--mark:#d9382c}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.55 Figtree,-apple-system,"Helvetica Neue",sans-serif;overflow-x:clip}
+header,section,nav{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+header>*,section>*,nav>*{max-width:1080px;margin-inline:auto}
+header{background:var(--navy);color:#fff}
+h1{font-size:clamp(34px,5vw,50px);font-weight:800;line-height:1.05;margin-block:0 12px}
+h2{font-size:clamp(26px,3.4vw,36px);font-weight:800;line-height:1.1;margin-block:0 12px}
+h3,h2.step{font-size:19px;font-weight:700;line-height:1.55;margin:0 0 4px}
+p{margin-block:0 14px;max-width:68ch}
+section>p,header>p{max-width:1080px}
+section>p{padding-right:max(0px,calc(100% - 68ch))}
+img{display:block;width:100%;height:auto;border-radius:12px}
+a{color:#0b5cad}
+nav{padding-block:0;background:var(--ice)}
+nav div{display:flex;gap:6px;overflow-x:auto}
+nav a{flex:none;padding:12px 10px;color:var(--ink);font-weight:500;text-decoration:none}
+nav a:hover{text-decoration:underline}
+.tint{background:#eaf4fd}
+.pic{position:relative;margin-block:20px}
+.pic b,ol.k>li::before{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--mark);color:#fff;font:700 16px/1 Figtree,sans-serif}
+.pic b{position:absolute;transform:translate(-50%,-50%);border:2px solid #fff;box-sizing:content-box}
+ol.k{list-style:none;padding:0;margin-block:18px;counter-reset:k;display:grid;gap:18px 32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+ol.k>li{counter-increment:k;padding-left:42px;position:relative}
+ol.k>li::before{content:counter(k);position:absolute;left:0;top:0}
+.two{display:grid;gap:28px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;margin-block:20px}
+.two h3{margin-top:12px}.two p{margin-bottom:0}
+kbd{font:600 .92em/1 -apple-system,"Helvetica Neue",sans-serif;background:#fff;border:1px solid #9fb6c9;box-shadow:0 1px 0 #9fb6c9;border-radius:6px;padding:3px 7px;white-space:nowrap;color:var(--ink);display:inline-block}
+table{border-collapse:collapse;width:100%}
+td,th{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-bottom:1px solid var(--line)}
+th{font-weight:700}td:first-child{white-space:nowrap}
+.wrap td:first-child{white-space:normal;font-weight:700;width:34%}
+ul{padding-left:20px;margin-block:0 14px;max-width:72ch}
+li{margin-bottom:4px}
+.small{font-size:14px;color:#45596b}
+header .small{color:var(--ice)}
+@media(max-width:640px){.two{grid-template-columns:1fr}.pic b{width:22px;height:22px;font-size:13px}td:first-child{white-space:normal}}
+@media print{
+@page{size:A4;margin:0}
+body{font-size:11.5pt;line-height:1.42;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+nav{display:none}
+header,section{padding:13mm 14mm;break-after:page;min-height:296mm;background-clip:border-box}
+section:last-of-type{break-after:auto}
+header{min-height:296mm}
+h1{font-size:34pt}h2{font-size:23pt}h3,h2.step{font-size:13pt}
+.two{gap:7mm;margin-block:5mm}.pic{margin-block:5mm}
+ol.k{grid-template-columns:1fr 1fr;gap:4mm 8mm;margin-block:5mm}
+.half{width:80%;margin-inline:auto}#prozori .half{width:100%}
+.big{grid-template-columns:1fr}.big img{width:70%}
+}
+</style></head><body>
+<header>
+<h1>Uputstvo za Prečicu</h1>
+<p>Prečica je Mac aplikacija koja na jednu kombinaciju tastera otvara sve što ti često treba: pretvaranje fajlova, snimak ekrana, prozore, ranije kopirano i gotove tekstove.</p>
+<div class="pic"><img src="slike/1-zajedno.jpg" alt="Selektovana fotografija u Finderu, otvoren panel na vrhu ekrana i krug sa formatima desno">
+<b style="left:4.4%;top:76%">1</b><b style="left:25.5%;top:7.7%">2</b><b style="left:78%;top:51%">3</b></div>
+<ol class="k">
+<li><h2 class="step">Selektuj fajl</h2>Klikni jednom na fajl u Finderu, pa pritisni <kbd>Control</kbd> <kbd>Option</kbd> <kbd>Space</kbd>.</li>
+<li><h2 class="step">Panel na vrhu (notch)</h2>Prikazuje sve mogućnosti odjednom. Klikni na karticu ili pritisni njen broj.</li>
+<li><h2 class="step">Krug</h2>Služi za brz izbor. Strelice biraju, <kbd>Enter</kbd> pokreće. Prečica pamti poslednju radnju, pa je sam <kbd>Enter</kbd> ponavlja.</li>
+<li><h2 class="step">Zatvaranje</h2><kbd>Esc</kbd> zatvara oba. Kad pretvaraš fajl, original ostaje, a rezultat se čuva kao novi fajl.</li>
+</ol>
+<p class="small">Fajlovi, imena i brojevi na slikama su izmišljeni primeri. Ponuđeni formati zavise od fajla i od dodataka na tvom Macu.</p>
+</header>
+<nav><div><a href="#instalacija">Instalacija</a><a href="#precice">Prečice</a><a href="#fajl">Fajl</a><a href="#krug">Krug</a><a href="#snimak">Snimak</a><a href="#prozori">Prozori</a><a href="#kopirano">Kopirano</a><a href="#tekstovi">Tekstovi</a><a href="#monitor">Monitor</a><a href="#pomoc">Pomoć</a></div></nav>
+
+<section id="instalacija">
+<h2>Instalacija</h2>
+<p>Treba ti Mac sa Apple čipom (M1 ili noviji) i macOS 14 ili noviji.</p>
+<ol class="k">
+<li><h3>Otvori paket</h3>Dvaput klikni na fajl <b>Precica-4.1.0.pkg</b>.</li>
+<li><h3>Ako ga macOS blokira</h3>Aplikacija nije iz App Store-a. Ako ti ju je poslao neko kome veruješ, otvori System Settings, Privacy &amp; Security, i pri dnu klikni <b>Open Anyway</b>.</li>
+<li><h3>Instaliraj</h3>Klikni <b>Continue</b>, pa <b>Install</b>, i unesi lozinku za svoj Mac.</li>
+<li><h3>Pokreni</h3>Otvori <b>Precica</b> iz foldera Applications. Od tada je ikonica <img src="slike/ikona.png" alt="mali krug" style="display:inline;width:24px;vertical-align:-6px;border-radius:0"> u gornjoj traci, desno.</li>
+</ol>
+<h2 style="font-size:24px;margin-top:32px">Dozvole</h2>
+<p>macOS pita za dozvolu kad prvi put koristiš neki deo. Možeš i sam da je uključiš: System Settings, Privacy &amp; Security. Posle dozvole za snimanje ekrana zatvori Prečicu i otvori je ponovo.</p>
+<table class="wrap"><thead><tr><th>Dozvola</th><th>Čemu služi</th></tr></thead><tbody>
+<tr><td>Accessibility</td><td>Da sama zalepi tekst i da prebacuje i raspoređuje prozore</td></tr>
+<tr><td>Screen Recording</td><td>Za snimke ekrana i sličice prozora. Na novijem macOS-u se zove Screen &amp; System Audio Recording.</td></tr>
+<tr><td>Automation, Finder</td><td>Da zna koji fajl si selektovao</td></tr>
+</tbody></table>
+</section>
+
+<section id="precice" class="tint">
+<h2>Sve prečice na jednom mestu</h2>
+<p>Za početak zapamti samo prvu, jer se iz nje dolazi do svega ostalog.</p>
+<table><thead><tr><th>Pritisni</th><th>Otvara se</th></tr></thead><tbody>
+<tr><td><kbd>⌃ Control</kbd> <kbd>⌥ Option</kbd> <kbd>Space</kbd></td><td><b>Krug i panel zajedno</b></td></tr>
+<tr><td><kbd>⇧ Shift</kbd> <kbd>⌘ Command</kbd> <kbd>Space</kbd></td><td>Samo panel</td></tr>
+<tr><td><kbd>⇧ Shift</kbd> <kbd>⌘ Command</kbd> <kbd>2</kbd></td><td>Snimak dela ekrana</td></tr>
+<tr><td><kbd>⌥ Option</kbd> <kbd>Tab</kbd></td><td>Otvoreni prozori</td></tr>
+<tr><td><kbd>⇧ Shift</kbd> <kbd>⌘ Command</kbd> <kbd>V</kbd></td><td>Sve što si ranije kopirao</td></tr>
+<tr><td><kbd>⌃ Control</kbd> <kbd>⌥ Option</kbd> <kbd>S</kbd></td><td>Gotovi tekstovi</td></tr>
+</tbody></table>
+<h3 style="margin-top:26px">Bez selektovanog fajla</h3>
+<p>Ista glavna prečica tada nudi snimak, prozore, kopirano, tekstove, tekst sa ekrana, QR kod i monitor.</p>
+<div class="pic"><img src="slike/5-bez-fajla.jpg" alt="Panel otvoren na kartici Snimak i krug sa sedam delova aplikacije"></div>
+<p>U samom panelu <kbd>Tab</kbd> prelazi na sledeću karticu: Fajl, Snimak, Prozori, Kopirano, Tekstovi, Monitor.</p>
+</section>
+
+<section id="fajl">
+<h2>Fajl: pretvori, izmeni, pošalji</h2>
+<p>Selektuj jedan ili više fajlova pa otvori Prečicu. Možeš i da prevučeš fajl do vrha ekrana i pustiš ga na karticu.</p>
+<div class="two">
+<div><img src="slike/2-fajl-slika.jpg" alt="Kartica Fajl za fotografiju"><h3>Za sliku</h3><p>Pretvori je u drugi format, smanji, iseci, ukloni pozadinu ili pročitaj tekst sa nje.</p></div>
+<div><img src="slike/3-fajl-pdf.jpg" alt="Kartica Fajl za PDF"><h3>Za PDF</h3><p>Pretvori ga u Word, podeli na više PDF-ova, izbaci strane ili promeni format strane.</p></div>
+</div>
+<ol class="k">
+<li><h3>Konvertuj</h3>Klikni na format u koji želiš da pretvoriš fajl. Za izbor kvaliteta prvo uključi „Podesi kvalitet pre izvoza“.</li>
+<li><h3>Alati</h3>Otvaraju prozor za izmenu. Kad završiš, klikni <b>Save</b>.</li>
+<li><h3>Radnje</h3>AirDrop, deljenje, kopiranje i premeštanje fajla. „Na policu“ ga ostavlja u malom prozoru, dok ti ne zatreba.</li>
+</ol>
+<div class="pic half"><img src="slike/8-gotovo.jpg" alt="Poruka Gotovo sa dugmadima AirDrop, Kopiraj, Prikaži i Obriši original"></div>
+<p>Kad je gotovo, <b>Prikaži</b> otvara novi fajl u Finderu. <b>Obriši original</b> ga premešta u Trash, a <b>Vrati original</b> ga vraća.</p>
+</section>
+
+<section id="krug" class="tint">
+<h2>Krug: isto to, samo brže</h2>
+<p>Za fajl postoje tri kruga. <kbd>Tab</kbd> prelazi sa jednog na drugi.</p>
+<div class="pic"><img src="slike/4-krugovi.jpg" alt="Tri kruga: formati, alati i radnje"></div>
+<table class="wrap"><thead><tr><th>Krug</th><th>Šta nudi</th><th>Dok vučeš fajl, drži</th></tr></thead><tbody>
+<tr><td>Levo: formati</td><td>U šta fajl može da se pretvori</td><td><kbd>⇧ Shift</kbd></td></tr>
+<tr><td>U sredini: alati</td><td>Izmene na fajlu</td><td><kbd>⇧ Shift</kbd> <kbd>⌥ Option</kbd></td></tr>
+<tr><td>Desno: radnje</td><td>Deljenje, kopiranje, premeštanje</td><td><kbd>⌃ Control</kbd></td></tr>
+</tbody></table>
+<h3 style="margin-top:26px">Kako se bira</h3>
+<ul>
+<li>Strelicama pa <kbd>Enter</kbd>, ili klikom.</li>
+<li>Kucaj naziv, na primer <b>pdf</b>, pa <kbd>Enter</kbd>.</li>
+<li>Tri tačke otvaraju ostatak ponude.</li>
+<li>Mišem bez tastature: počni da vučeš fajl, drži taster iz tabele i pusti fajl na željeni deo kruga.</li>
+</ul>
+</section>
+
+<section id="snimak">
+<h2>Snimak ekrana</h2>
+<p>Najbrže je <kbd>⇧ Shift</kbd> <kbd>⌘ Command</kbd> <kbd>2</kbd>, pa mišem prevuci preko dela koji želiš. Ako tada pritisneš <kbd>Space</kbd>, klikom snimaš ceo prozor.</p>
+<div class="two">
+<div><img src="slike/6-snimak.jpg" alt="Kartica Snimak sa šest vrsta snimka i poslednjim snimcima"><h3>Kartica Snimak</h3><p>Sve vrste snimka i poslednji snimci. „Tekst sa ekrana“ kopira tekst koji označiš, ali ne prepoznaje uvek dobro slovo đ, pa ga proveri.</p></div>
+<div><img src="slike/7-snimak-gotov.jpg" alt="Panel posle snimanja"><h3>Posle snimanja</h3><p>Pošalji ga, kopiraj, označi ili zamuti. Snimak ide u Trash posle 24 sata, osim ako klikneš <b>Zadrži</b>. Čuva se u folderu Pictures, Precica snimci.</p></div>
+<div><img src="slike/15-oznaci.jpg" alt="Prozor za označavanje sa crvenim okvirom i strelicom"><h3>Označi</h3><p>Dodaj strelicu, okvir, tekst ili broj, pa klikni <b>Save</b>.</p></div>
+<div><img src="slike/16-zamuti.jpg" alt="Prozor za zamućivanje sa crnim pravougaonikom preko broja telefona"><h3>Zamuti</h3><p>Prevuci preko onoga što treba sakriti, pa klikni <b>Save</b>. Za poverljive podatke koristi <b>Black box</b>.</p></div>
+</div>
+</section>
+
+<section id="prozori" class="tint">
+<h2>Prozori</h2>
+<p>Pritisni <kbd>⌥ Option</kbd> <kbd>Tab</kbd>, pa slovo sa sličice. Na primer, <kbd>M</kbd> ovde otvara Mail.</p>
+<div class="pic half"><img src="slike/9-prozori.jpg" alt="Sličice otvorenih prozora sa slovima S, M, F, N i P"></div>
+<table class="wrap"><thead><tr><th>Izaberi prozor strelicama, pa pritisni</th><th>Prozor ide</th></tr></thead><tbody>
+<tr><td><kbd>⌘ Command</kbd> <kbd>←</kbd></td><td>Na levu polovinu ekrana</td></tr>
+<tr><td><kbd>⌘ Command</kbd> <kbd>→</kbd></td><td>Na desnu polovinu ekrana</td></tr>
+<tr><td><kbd>⌘ Command</kbd> <kbd>↑</kbd></td><td>Preko celog ekrana</td></tr>
+<tr><td><kbd>⌘ Command</kbd> <kbd>↓</kbd></td><td>Uporedo sa drugim prozorom, čije ime piše na dugmetu „Uporedo“</td></tr>
+</tbody></table>
+</section>
+
+<section id="kopirano">
+<h2>Kopirano</h2>
+<p>Prečica pamti ono što kopiraš. Pritisni <kbd>⇧ Shift</kbd> <kbd>⌘ Command</kbd> <kbd>V</kbd>, izaberi strelicama i pritisni <kbd>Enter</kbd> da se zalepi tamo gde pišeš.</p>
+<div class="two big">
+<div><img src="slike/10-kopirano.jpg" alt="Lista ranije kopiranih tekstova, linkova, slika i fajlova"><h3>Lista</h3><p>Kucaj za pretragu. Čiodica zadržava stavku na vrhu. <b>Pauziraj</b> privremeno prekida pamćenje.</p></div>
+<div><img src="slike/11-qr.jpg" alt="QR kod napravljen od linka"><h3>QR kod</h3><p>Pravi QR kod od kopiranog teksta ili linka. Možeš da ga kopiraš, sačuvaš ili pošalješ.</p></div>
+</div>
+<ul>
+<li><b>Čist tekst</b> lepi bez boja i fontova.</li>
+<li><b>Drugo pismo</b> lepi latinicu kao ćirilicu i obrnuto.</li>
+<li><b>Sačuvaj tekst</b> dodaje kopirano u gotove tekstove.</li>
+</ul>
+<p>Lista je šifrovana i ostaje na tvom Macu. Stavke koje nisu zakačene brišu se posle 24 sata, a to vreme možeš da promeniš. U Podešavanjima, Notch, navedi aplikacije i reči iz naslova prozora za koje se kopirano nikad ne pamti.</p>
+</section>
+
+<section id="tekstovi" class="tint">
+<h2>Gotovi tekstovi</h2>
+<p>Ovde čuvaš ono što stalno pišeš: potvrde, adresu, potpis. Klikni u polje gde pišeš, pritisni <kbd>⌃ Control</kbd> <kbd>⌥ Option</kbd> <kbd>S</kbd>, izaberi tekst i pritisni <kbd>Enter</kbd>.</p>
+<div class="two">
+<div><img src="slike/12-tekstovi.jpg" alt="Lista gotovih tekstova"><h3>Izaberi</h3><p><kbd>⌘ Command</kbd> i broj lepe tekst odmah.</p></div>
+<div><img src="slike/13-izmena.jpg" alt="Polja za naslov i tekst sa dugmetom Sačuvaj"><h3>Napravi ili izmeni</h3><p><b>Novi</b> pravi tekst. Za izmenu pređi mišem preko teksta i klikni na olovku.</p></div>
+</div>
+<div id="monitor" style="margin-top:36px"><h2>Monitor</h2>
+<p>Osvetljenje, jačina zvuka i rezolucija. Kad promeniš rezoluciju, klikni <b>Zadrži</b>. Ako to ne uradiš za 15 sekundi, vraća se prethodna.</p>
+<div class="pic half"><img src="slike/14-monitor.jpg" alt="Klizači za osvetljenje i zvuk i izbor rezolucije"></div></div>
+</section>
+
+<section id="pomoc">
+<h2>Podešavanja i pomoć</h2>
+<p>Klikni na ikonicu Prečice u gornjoj traci, pa <b>Podešavanja</b>. Na strani Notch menjaš prečice: klikni na kombinaciju i pritisni novu. <b>Turn Off</b> je isključuje. Glavna prečica, za krug i panel, menja se na strani Wheels.</p>
+<div class="pic half"><img style="border:1px solid var(--line)" src="slike/17-podesavanja.jpg" alt="Podešavanja prečica"></div>
+<h3>Ako nešto ne radi</h3>
+<table class="wrap"><thead><tr><th>Problem</th><th>Rešenje</th></tr></thead><tbody>
+<tr><td>Prečica ne otvara ništa</td><td>Proveri da li je ikonica u gornjoj traci. Ako nije, otvori Precica iz foldera Applications. Možda i druga aplikacija koristi istu kombinaciju, pa je promeni u Podešavanjima.</td></tr>
+<tr><td>Ne vidi selektovan fajl</td><td>System Settings, Privacy &amp; Security, Automation: uključi Finder za Prečicu.</td></tr>
+<tr><td>Tekst se ne zalepi sam</td><td>Dozvoli Accessibility. Do tada pritisni <kbd>⌘ Command</kbd> <kbd>V</kbd>, jer je tekst već kopiran.</td></tr>
+<tr><td>Snimak ili sličice ne rade</td><td>Dozvoli Screen Recording, pa zatvori i ponovo otvori Prečicu.</td></tr>
+<tr><td>Nema formata koji ti treba</td><td>Podešavanja, Extra Formats: besplatni dodaci za MP3, WEBP, Pages i starije Office fajlove.</td></tr>
+</tbody></table>
+<p class="small" style="margin-top:18px">Uputstvo za verziju 4.1.0. Deo prozora za izmene i podešavanja je na engleskom.</p>
+</section>
+</body></html>
