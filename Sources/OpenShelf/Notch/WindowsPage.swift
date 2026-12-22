@@ -38,13 +38,18 @@ struct WindowsPage: View {
                 }
                 HStack(spacing: 8) {
                     ForEach(WindowPlace.allCases, id: \.self) { place in
-                        Button(place.title) { controller.moveHighlightedWindow(to: place) }
+                        Button { controller.moveHighlightedWindow(to: place) } label: { Label(place.title, systemImage: place.symbolName) }
                     }
-                    Text("Slovo ili Enter otvara, strelice biraju")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.6))
+                    if let partner = model.windows.partner(of: model.highlight ?? 0) {
+                        Button { controller.pairHighlightedWindow() } label: {
+                            Label("Uporedo: \(partner.appName)", systemImage: "rectangle.split.2x1").lineLimit(1)
+                        }
+                    }
                 }
                 .buttonStyle(NotchButtonStyle())
+                Text("Slovo ili Enter otvara   Strelice biraju   ⌘ i strelica raspoređuje   Tab ide dalje")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Winter.secondary)
             }
         }
     }
@@ -73,18 +78,20 @@ private struct WindowTile: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
+            .foregroundStyle(isHighlighted ? Winter.navy : .white)
             .padding(7)
             .frame(height: Self.height)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(isHighlighted ? Color.accentColor : Color.white.opacity(isHovering ? 0.2 : 0.11))
+                    .fill(Winter.fill(isHighlighted, isHovering))
             )
             .overlay(alignment: .topLeading) {
                 if let letter = window.letter {
                     Text(String(letter).uppercased())
                         .font(.system(size: 13, weight: .bold))
                         .frame(width: 22, height: 22)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(.black.opacity(0.8)))
+                        .foregroundStyle(Winter.navy)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Winter.ice))
                         .padding(4)
                 }
             }

@@ -86,7 +86,7 @@ private struct SnippetRow: View {
         .frame(height: 44)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(isSelected ? Color.accentColor.opacity(0.75) : Color.white.opacity(isHovering ? 0.12 : 0))
+                .fill(isSelected ? Winter.ice.opacity(0.3) : Winter.ice.opacity(isHovering ? 0.12 : 0))
         )
         .contentShape(Rectangle())
         .onTapGesture { controller.use(snippet) }

@@ -25,7 +25,7 @@ struct ActionsWheelTests {
 
     @Test func shareWedgeLooksLikeTheSystemShareButton() {
         let item = WheelItem.action(.share)
-        #expect(item.title == "Share")
+        #expect(item.title == "Podeli sa…")
         #expect(item.systemImage == "square.and.arrow.up")
         #expect(item.command == .action(.share))
     }

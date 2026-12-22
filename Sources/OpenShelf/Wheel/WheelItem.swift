@@ -56,11 +56,41 @@ enum FileAction: CaseIterable {
     }
 }
 
+/// What the wheel offers when no files are selected.
+enum QuickAction: CaseIterable {
+    case capture, windows, clipboard, snippets, captureText, qr, monitor
+
+    var title: String {
+        switch self {
+        case .capture: "Snimak"
+        case .windows: "Prozori"
+        case .clipboard: "Kopirano"
+        case .snippets: "Tekstovi"
+        case .captureText: "Tekst sa ekrana"
+        case .qr: "QR kod"
+        case .monitor: "Monitor"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .capture: "camera.viewfinder"
+        case .windows: "macwindow.on.rectangle"
+        case .clipboard: "list.clipboard"
+        case .snippets: "text.quote"
+        case .captureText: "text.viewfinder"
+        case .qr: "qrcode"
+        case .monitor: "display"
+        }
+    }
+}
+
 /// What dropping on a wedge does.
 enum WheelCommand: Hashable {
     case action(FileAction)
     case convert(OutputFormat)
     case tool(FileTool)
+    case quick(QuickAction)
 }
 
 /// One wedge on a wheel.
@@ -76,7 +106,7 @@ struct WheelItem: Identifiable, Hashable {
     var id: WheelCommand { command }
 
     static func action(_ action: FileAction) -> WheelItem {
-        WheelItem(command: .action(action), title: action.title, systemImage: action.systemImage)
+        WheelItem(command: .action(action), title: action.serbianTitle, systemImage: action.systemImage)
     }
 
     static func convert(_ format: OutputFormat) -> WheelItem {
@@ -84,6 +114,10 @@ struct WheelItem: Identifiable, Hashable {
     }
 
     static func tool(_ tool: FileTool) -> WheelItem {
-        WheelItem(command: .tool(tool), title: tool.title, systemImage: tool.systemImage)
+        WheelItem(command: .tool(tool), title: tool.shortName, systemImage: tool.systemImage)
+    }
+
+    static func quick(_ action: QuickAction) -> WheelItem {
+        WheelItem(command: .quick(action), title: action.title, systemImage: action.systemImage)
     }
 }

@@ -7,40 +7,142 @@ import Vision
 @testable import OpenShelf
 
 struct NotchCatalogTests {
-    private func titles(_ kinds: [FileKind], _ formats: [OutputFormat], _ tools: [FileTool], helper: ExtraTool? = nil) -> [String] {
-        NotchCatalog.cards(kinds: kinds, formats: formats, tools: tools, helper: helper).main.map(\.title)
+    private func titles(_ sections: [NotchSection]) -> [String: [String]] {
+        Dictionary(uniqueKeysWithValues: sections.map { ($0.title, $0.cards.map(\.title)) })
     }
 
-    @Test func cardsFollowTheKindOfFile() {
-        let pdfFormats: [OutputFormat] = [.docx, .jpg, .png, .zip]
-        let pdfTools: [FileTool] = [.organizePages, .splitPDF, .pdfImages, .compressPDF, .ocr]
-        #expect(titles([.pdf], pdfFormats, pdfTools) == ["Podeli", "Smanji", "Konvertuj"])
-        #expect(titles([.pdf, .pdf], pdfFormats, [.combinePDF] + pdfTools) == ["Spoji u PDF", "Smanji", "Konvertuj"])
-        #expect(titles([.image], [.png, .zip], [.compress, .resize, .crop]) == ["Konvertuj", "Veličina", "Smanji"])
-        #expect(titles([.video], [.mov, .zip], [.trim, .compressVideo]) == ["Skrati", "Smanji", "Konvertuj"])
-        #expect(titles([.document], [.pdf, .docx, .zip], []) == ["U PDF", "U DOCX", "AirDrop"])
-        #expect(titles([.spreadsheet], [.xlsx, .csv, .pdf, .zip], []) == ["U PDF", "U XLSX", "U CSV"])
-        #expect(titles([], [], []) == ["Kopirano", "Snimak", "QR kod"])
-        #expect(NotchCatalog.forCopiedText.main.map(\.title) == ["QR kod", "Čist tekst", "Ćirilica/latinica"])
-    }
-
-    @Test func aMissingHelperIsOffered() {
-        #expect(titles([.presentation], [.zip], [], helper: .libreOffice).first == "Dodaj LibreOffice")
+    @Test func filesGetEverythingTheWheelsHave() {
+        let cards = titles(NotchCatalog.sections(kinds: [.pdf], formats: [.docx, .jpg, .zip], tools: [.splitPDF, .compressPDF], helper: nil))
+        #expect(cards["Konvertuj"] == ["DOCX", "JPG", "ZIP"])
+        #expect(cards["Alati"] == ["Podeli", "Smanji", "Format strane"])
+        #expect(cards["Radnje"] == ["AirDrop", "Na policu", "Podeli sa…", "Kopiraj", "Premesti", "Putanja", "Terminal"])
     }
 
     @Test func onlyWhatAppliesIsOffered() {
-        let cards = NotchCatalog.cards(kinds: [.pdf, .image], formats: [.zip], tools: [.combinePDF], helper: nil)
-        let all = cards.main + cards.more
-        #expect(!all.contains { $0.action == .formats })
-        #expect(!all.contains { $0.action == .papers })
-        #expect(Set(all.map(\.action)).count == all.count)
+        let sections = NotchCatalog.sections(kinds: [.pdf, .image], formats: [], tools: [], helper: nil)
+        #expect(sections.map(\.title) == ["Radnje"])
+        #expect(titles(NotchCatalog.sections(kinds: [.presentation], formats: [.zip], tools: [], helper: .libreOffice))["Konvertuj"] == ["ZIP", "Dodaj LibreOffice"])
+        #expect(titles(NotchCatalog.sections(kinds: [.archive], formats: [.extract], tools: [], helper: nil))["Konvertuj"] == ["Raspakuj"])
     }
 
-    @Test func pointsMatchCards() {
-        let frame = NotchLayout.cardFrame(2, topInset: 32)
-        #expect(NotchLayout.card(at: CGPoint(x: frame.midX, y: frame.midY), count: 4, topInset: 32) == 2)
-        #expect(NotchLayout.card(at: CGPoint(x: frame.midX, y: frame.midY), count: 2, topInset: 32) == nil)
-        #expect(NotchLayout.cardFrame(3, topInset: 0).maxX <= NotchLayout.size.width - NotchLayout.margin + 0.5)
+    @Test func cardsAreUnique() {
+        let sections = NotchCatalog.sections(kinds: [.pdf], formats: OutputFormat.allCases, tools: FileTool.allCases, helper: .ffmpeg)
+        let actions = sections.flatMap(\.cards).map(\.action)
+        #expect(Set(actions).count == actions.count)
+    }
+
+    /// Nothing scrolls, so drops always land on the card that's drawn.
+    @Test func everythingFitsOnThePanel() {
+        for kind in [FileKind.image, .video, .audio, .pdf, .document, .spreadsheet, .presentation, .ebook] {
+            // More than any real file gets.
+            let sections = NotchCatalog.sections(
+                kinds: [kind], formats: Array(OutputFormat.allCases.prefix(21)), tools: Array(FileTool.allCases.prefix(14)), helper: nil
+            )
+            let model = NotchModel.preview(sections)
+            #expect(model <= NotchLayout.size.height)
+        }
+    }
+
+    @Test func framesDoNotOverlapAndArrowsReachEveryRow() {
+        let sections = NotchCatalog.sections(kinds: [.image], formats: [.png, .jpg, .heic, .webp, .pdf, .avif, .tiff, .bmp, .zip], tools: [.crop, .resize], helper: nil)
+        let frames = NotchLayout.frames(sections, top: 100)
+        #expect(frames.count == sections.flatMap(\.cards).count)
+        for (index, frame) in frames.enumerated() {
+            #expect(frame.maxX <= NotchLayout.size.width - NotchLayout.margin + 0.5)
+            #expect(!frames[(index + 1)...].contains { $0.intersects(frame) })
+        }
+        // Second format, down to the ninth, the second tool, then the second action.
+        #expect(NotchLayout.step(from: 1, .down, in: frames) == 8)
+        #expect(NotchLayout.step(from: 8, .down, in: frames) == 10)
+        #expect(NotchLayout.step(from: 10, .down, in: frames) == 12)
+        #expect(NotchLayout.step(from: 0, .up, in: frames) == 0)
+        #expect(NotchLayout.step(from: 0, .left, in: frames) == 0)
+        #expect(NotchLayout.step(from: frames.count - 1, .right, in: frames) == frames.count - 1)
+    }
+
+    @Test func tabGoesAround() {
+        #expect(NotchTab.monitor.next(backwards: false) == .files)
+        #expect(NotchTab.files.next(backwards: true) == .monitor)
+        #expect(NotchTab.files.next(backwards: false) == .capture)
+    }
+}
+
+private extension NotchModel {
+    /// How far down a panel with these sections and a heading reaches.
+    nonisolated static func preview(_ sections: [NotchSection]) -> CGFloat {
+        40 + NotchLayout.tabsHeight + NotchLayout.headerHeight + NotchLayout.height(of: sections) + NotchLayout.margin
+    }
+}
+
+struct WheelPlacementTests {
+    let screen = CGRect(x: 0, y: 0, width: 1470, height: 920)
+    let panel = CGRect(x: 415, y: 460, width: 640, height: 496)
+
+    @Test(arguments: [CGPoint(x: 735, y: 900), CGPoint(x: 500, y: 600), CGPoint(x: 1000, y: 500), CGPoint(x: 0, y: 0), CGPoint(x: 1470, y: 920)])
+    func theWheelStaysClearOfThePanel(pointer: CGPoint) {
+        let centre = WheelPlacement.centre(near: pointer, clearOf: panel, on: screen)
+        let wheel = CGRect(x: centre.x - 141, y: centre.y - 141, width: 282, height: 312)
+        #expect(!wheel.intersects(panel))
+        #expect(screen.contains(wheel))
+    }
+
+    @Test func aFreePointerIsKept() {
+        #expect(WheelPlacement.centre(near: CGPoint(x: 200, y: 250), clearOf: panel, on: screen) == CGPoint(x: 200, y: 250))
+    }
+}
+
+struct CaptureModeTests {
+    @Test func aPickedAreaIsRememberedOnlyWhenThePictureMatches() {
+        let start = CGPoint(x: 300, y: 200), end = CGPoint(x: 100, y: 80)
+        #expect(CaptureArea.picked(from: start, to: end, pictureSize: CGSize(width: 201, height: 119)) == CGRect(x: 100, y: 80, width: 201, height: 119))
+        // A window was clicked instead.
+        #expect(CaptureArea.picked(from: start, to: start, pictureSize: CGSize(width: 800, height: 600)) == nil)
+        #expect(CaptureArea.picked(from: start, to: end, pictureSize: CGSize(width: 800, height: 600)) == nil)
+    }
+
+    @Test func argumentsMatchTheMode() {
+        let area = CGRect(x: -100, y: 20, width: 300, height: 200)
+        #expect(CaptureMode.sameArea.arguments(area: area, file: "/a.png") == ["-R-100,20,300,200", "/a.png"])
+        #expect(CaptureMode.window.arguments(area: area, file: "/a.png") == ["-i", "-W", "-o", "/a.png"])
+        #expect(CaptureMode.area.arguments(area: nil, file: "/a.png") == ["-i", "-o", "/a.png"])
+    }
+
+    @Test func recentCapturesAreNewestFirst() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for (index, name) in ["a.png", "b.png", "c.png", "d.txt"].enumerated() {
+            let file = folder.appendingPathComponent(name)
+            try Data().write(to: file)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: Double(1000 + index))], ofItemAtPath: file.path)
+        }
+        #expect(ScreenCapturer.recent(in: folder, limit: 2).map(\.lastPathComponent) == ["c.png", "b.png"])
+        #expect(ScreenCapturer.recent(in: folder.appendingPathComponent("nema"), limit: 2).isEmpty)
+    }
+
+    /// Vision has no Serbian, so its letters come from other languages.
+    @Test func serbianIsReadFromThePicture() throws {
+        let text = "Poštovani, vaš termin je potvrđen za četvrtak"
+        let context = try #require(CGContext(data: nil, width: 1400, height: 120, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(.white)
+        context.fill(CGRect(x: 0, y: 0, width: 1400, height: 120))
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 44)]).draw(at: CGPoint(x: 20, y: 30))
+        NSGraphicsContext.restoreGraphicsState()
+        let lines = try OCR.recognize(try #require(context.makeImage()), languages: ScreenCapturer.textLanguages).map(\.text)
+        // It reads "đ" as "d"; every other letter is right.
+        #expect(lines.map { $0.replacingOccurrences(of: "đ", with: "d") } == [text.replacingOccurrences(of: "đ", with: "d")])
+    }
+}
+
+struct WindowPairTests {
+    @Test func theOneInFrontIsThePartner() {
+        let windows = (1...3).map { OpenWindow(id: CGWindowID($0), pid: 1, appName: "\($0)", title: "", frame: .zero) }
+        #expect(windows.partner(of: 0)?.id == 2)
+        #expect(windows.partner(of: 2)?.id == 1)
+        #expect(Array(windows.prefix(1)).partner(of: 0) == nil)
+        #expect(windows.partner(of: 7) == nil)
     }
 }
 

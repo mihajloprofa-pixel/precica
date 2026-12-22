@@ -25,12 +25,22 @@ struct NotchRenderTests {
             view.cacheDisplay(in: view.bounds, to: bitmap)
             try #require(bitmap.representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent("\(name).png"))
         }
-        model.showsMore = true
+        model.urls = [URL(fileURLWithPath: "/tmp/Slika iz ordinacije.heic")]
+        model.fileSections = NotchCatalog.sections(
+            kinds: [.image],
+            formats: [.png, .jpg, .heic, .webp, .pdf, .avif, .tiff, .bmp, .docx, .icns, .ico, .zip],
+            tools: WheelOrdering.imageTools.filter { $0 != .combinePDF && $0 != .gifLoop }, helper: nil
+        )
         model.highlight = 1
-        try await draw("1-kartice")
-        model.cards = NotchCatalog.forCopiedText
-        model.showsMore = false
-        try await draw("2-tekst")
+        try await draw("1-fajl")
+        model.urls = []
+        model.fileSections = NotchCatalog.withoutFiles
+        model.highlight = nil
+        try await draw("2-bez-fajla")
+        model.page = .capture
+        model.canRepeatCapture = true
+        model.recentCaptures = ["a", "b", "c"].map { URL(fileURLWithPath: "/tmp/\($0).png") }
+        try await draw("2-snimak-delovi")
 
         let vaultFolder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: vaultFolder) }

@@ -37,10 +37,10 @@ struct WheelSearchTests {
         ("jpeg", "JPG"),
         ("markdown", "MD"),
         ("tar.gz", "TAR.GZ"),
-        ("cp", "Copy Path"),
-        ("rbg", "Remove BG"),
-        ("air", "Share"),
-        ("mail", "Share"),
+        ("cp", "Putanja"),
+        ("rbg", "Bez pozadine"),
+        ("air", "Podeli sa…"),
+        ("mail", "Podeli sa…"),
         ("PNG", "PNG"),
     ])
     func bestMatchComesFirst(query: String, expected: String) {
@@ -48,7 +48,7 @@ struct WheelSearchTests {
     }
 
     @Test func everyWordMustMatch() {
-        #expect(titles("copy path") == ["Copy Path"])
+        #expect(titles("copy path") == ["Putanja"])
         #expect(titles("zzz").isEmpty)
         #expect(titles("").isEmpty)
     }
@@ -85,7 +85,7 @@ struct WheelSearchTests {
 
     @Test func labelsNameTheWheelAResultIsOn() {
         let compress = FileWheels.candidates.first { $0.item == .tool(.compress) }
-        #expect(compress?.label == "Compress · Tools")
+        #expect(compress?.label == "Smanji · Alati")
         #expect(WheelSearchCandidate(item: .convert(.pdf)).label == "PDF")
     }
 
@@ -154,8 +154,8 @@ struct WheelSearchKeyTests {
         #expect(controller.model.search?.text == "do")
         #expect(controller.model.items.first == .convert(.docx))
         #expect(controller.model.highlightedSlot == 0)
-        #expect(controller.model.searchLabels[.convert(.docx)] == "DOCX · Convert")
-        #expect(controller.model.searchResultLabel == "DOCX · Convert")
+        #expect(controller.model.searchLabels[.convert(.docx)] == "DOCX · Konvertuj")
+        #expect(controller.model.searchResultLabel == "DOCX · Konvertuj")
 
         #expect(controller.handleKey(key("\r", kVK_Return)))
         #expect(ran == [.convert(.docx)])
@@ -193,7 +193,7 @@ struct WheelSearchKeyTests {
         type("zzz", into: controller)
         #expect(controller.model.items.isEmpty)
         #expect(controller.model.highlightedSlot == nil)
-        #expect(controller.model.searchResultLabel == "No tool matches")
+        #expect(controller.model.searchResultLabel == "Nema rezultata")
         // First Esc leaves the search; the wheel stays open.
         #expect(controller.handleKey(key("\u{1B}", kVK_Escape)))
         #expect(controller.model.search == nil)

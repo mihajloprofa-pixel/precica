@@ -63,20 +63,20 @@ struct ModifierTapTracker {
 /// What the label above a keyboard wheel says as it opens.
 enum KeyboardWheelHint {
     /// Shown when Tab or a tap switches to a Convert wheel with options.
-    static let options = "⌥Return for options"
+    static let options = "⌥Enter za kvalitet"
 
     /// Follows the opening hint: letters search every wedge the wheel leads to.
-    static let search = "Type to search · ⌘F"
+    static let search = "Kucaj za pretragu"
 
     /// For a wheel that `canSwitch` to others with Tab, and whose wedges
     /// have options (see `OutputOptions`). The label has to fit above the
     /// wheel, so with options "Arrows choose" makes way.
     static func opening(canSwitch: Bool, hasOptions: Bool) -> String {
         switch (canSwitch, hasOptions) {
-        case (true, false): "Arrows choose · Return runs · Tab switches wheel"
-        case (false, false): "Arrows choose · Return runs"
-        case (true, true): "Return runs · \(options) · Tab switches wheel"
-        case (false, true): "Arrows choose · Return runs · \(options)"
+        case (true, false): "Strelice biraju · Enter pokreće · Tab menja krug"
+        case (false, false): "Strelice biraju · Enter pokreće"
+        case (true, true): "Enter pokreće · \(options) · Tab menja krug"
+        case (false, true): "Strelice biraju · Enter pokreće · \(options)"
         }
     }
 }
@@ -85,9 +85,9 @@ extension WheelKind {
     /// The wheel's name on its own, for the label above the wheel.
     var shortTitle: String {
         switch self {
-        case .convert: "Convert"
-        case .tools: "Tools"
-        case .actions: "Actions"
+        case .convert: "Konvertuj"
+        case .tools: "Alati"
+        case .actions: "Radnje"
         }
     }
 }

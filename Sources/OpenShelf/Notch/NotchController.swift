@@ -8,29 +8,128 @@ final class NotchController {
     let model = NotchModel()
 
     /// Runs what the wheel can run too.
-    var onCommand: ((WheelCommand, [URL]) -> Void)?
-    /// The files selected on a shelf or in Finder.
-    var selection: (() -> [URL])?
+    var onCommand: ((WheelCommand, [URL], NSEvent.ModifierFlags, Shelf.ID?) -> Void)?
+    /// The files selected on a shelf or in Finder, and the shelf they're on.
+    var selection: (() -> (urls: [URL], shelfID: Shelf.ID?))?
     var onNewShelf: (() -> Void)?
 
     private lazy var panel = makePanel()
     private var hideTask: Task<Void, Never>?
     private var resultTask: Task<Void, Never>?
     private var thumbnailTask: Task<Void, Never>?
+    private var captureImagesTask: Task<Void, Never>?
     private var isOpenForDrag = false
     private var isHoveringResult = false
+    /// The shelf `model.urls` came from, if any.
+    private var sourceShelfID: Shelf.ID?
+    /// Open beside the wheel, which has the keyboard; the two close together.
+    private(set) var isBesideWheel = false
+    /// Closes the wheel once something is chosen here instead.
+    var onTakeOver: (() -> Void)?
 
     // MARK: Opening
 
-    /// The shortcut: opens the cards for the selection, or closes the panel.
+    /// The shortcut: opens the part that fits the selection, or closes the panel.
     func toggle() {
-        if model.isPresented, panel.isKeyWindow, model.page != .clipboard {
+        if model.isPresented, panel.isKeyWindow {
             close()
         } else {
             // Asked before the panel takes the keyboard.
-            showCards(for: selection?() ?? [])
+            let selected = selection?()
+            showBest(for: selected?.urls ?? [], shelfID: selected?.shelfID)
             present(takingKeyboard: true)
         }
+    }
+
+    /// The wheel and the panel open together: a choice in one, or Esc, closes
+    /// both, and number keys pressed over the wheel pick cards here.
+    func join(_ wheel: WheelController) {
+        onTakeOver = { [weak wheel] in wheel?.dismiss(after: .zero) }
+        wheel.onKeyboardClosed = { [weak self] in self?.wheelDidClose() }
+        wheel.onNumber = { [weak self] number in self?.chooseBesideWheel(number) ?? false }
+    }
+
+    /// Opens beside the wheel, without the keyboard. Returns how much of the
+    /// screen it covers, so the wheel can stay clear of it.
+    func presentBesideWheel(for urls: [URL], shelfID: Shelf.ID?) -> NSRect {
+        showBest(for: urls, shelfID: shelfID)
+        present(takingKeyboard: false, instantly: true)
+        isBesideWheel = true
+        let frame = panel.frame
+        return NSRect(x: frame.minX, y: frame.maxY - model.bottom, width: frame.width, height: model.bottom)
+    }
+
+    /// The wheel is gone: so is the panel, unless it was clicked and is in use.
+    func wheelDidClose() {
+        guard isBesideWheel, !panel.isKeyWindow else { return }
+        close()
+    }
+
+    /// A number key pressed while the wheel has the keyboard. Returns whether
+    /// there was a card for it.
+    func chooseBesideWheel(_ number: Int) -> Bool {
+        guard isBesideWheel, let card = model.pageCards[safe: number - 1] else { return false }
+        takeOver()
+        choose(card)
+        return true
+    }
+
+    /// Goes on without the wheel.
+    private func takeOver() {
+        guard isBesideWheel else { return }
+        isBesideWheel = false
+        onTakeOver?()
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    /// Files if there are some, text if it was just copied, else screenshots.
+    private func showBest(for urls: [URL], shelfID: Shelf.ID?) {
+        showFiles(urls, shelfID: shelfID)
+        guard urls.isEmpty else { return }
+        if hasFreshText { showClipboard() } else { showCapture() }
+    }
+
+    func show(_ tab: NotchTab) {
+        model.highlight = nil
+        switch tab {
+        case .files: model.page = .files
+        case .capture: showCapture()
+        case .windows: showWindows()
+        case .clipboard: showClipboard()
+        case .snippets: showSnippets()
+        case .monitor: showMonitor()
+        }
+    }
+
+    /// Opens at `tab` with the keyboard, for the quick wheel.
+    func open(_ tab: NotchTab) {
+        present(takingKeyboard: true)
+        show(tab)
+    }
+
+    func openQR() {
+        present(takingKeyboard: true)
+        showQR()
+    }
+
+    private func showCapture() {
+        model.highlight = nil
+        model.canRepeatCapture = ScreenCapturer.shared.lastArea != nil
+        model.recentCaptures = ScreenCapturer.recent(in: ScreenCapturer.folder, limit: NotchLayout.columns)
+        model.page = .capture
+        captureImagesTask?.cancel()
+        captureImagesTask = Task { [weak self, files = model.recentCaptures] in
+            for file in files {
+                let image = await ScreenCapturer.thumbnail(of: file, side: 2 * NotchLayout.cardWidth)
+                guard let self, !Task.isCancelled, self.model.isPresented else { return }
+                self.model.captureImages[file] = image
+            }
+        }
+    }
+
+    func openCaptures() {
+        close()
+        NSWorkspace.shared.open(ScreenCapturer.folder)
     }
 
     func toggleClipboard() {
@@ -88,8 +187,28 @@ final class NotchController {
         if WindowSwitcher.move(window, to: place) {
             WindowSwitcher.show(window)
         } else {
-            ToastController.shared.show(Toast(systemImage: "macwindow", title: "Prozor nije pomeren", subtitle: Paster.isAllowed ? nil : "Dozvoli Accessibility"), for: .seconds(3))
+            windowNotMoved()
         }
+    }
+
+    /// The highlighted window and the one in front, each on its half.
+    func pairHighlightedWindow() {
+        guard let index = model.highlight, model.windows.indices.contains(index), let partner = model.windows.partner(of: index) else { return }
+        let window = model.windows[index]
+        close()
+        // The one in front stays on the left.
+        let (left, right) = index == 0 ? (window, partner) : (partner, window)
+        let isLeftMoved = WindowSwitcher.move(left, to: .left), isRightMoved = WindowSwitcher.move(right, to: .right)
+        if isLeftMoved, isRightMoved {
+            WindowSwitcher.show(partner)
+            WindowSwitcher.show(window)
+        } else {
+            windowNotMoved()
+        }
+    }
+
+    private func windowNotMoved() {
+        ToastController.shared.show(Toast(systemImage: "macwindow", title: "Prozor nije pomeren", subtitle: Paster.isAllowed ? nil : "Dozvoli Accessibility"), for: .seconds(3))
     }
 
     private func showMonitor() {
@@ -124,7 +243,7 @@ final class NotchController {
         return pasteboard.availableType(from: [.fileURL]) == nil && pasteboard.availableType(from: [.string]) != nil
     }
 
-    private func showCards(for urls: [URL]) {
+    private func showFiles(_ urls: [URL], shelfID: Shelf.ID? = nil) {
         let tools = ExternalTools.current
         let formats = urls.isEmpty ? [] : ConversionCatalog.formats(for: urls, tools: tools)
         var helper = MissingToolAdvice.blockingTool(for: urls, formats: formats, tools: tools)
@@ -132,17 +251,16 @@ final class NotchController {
             helper = .libreOffice
         }
         model.urls = urls
-        model.formats = formats
-        model.cards = NotchCatalog.cards(
+        sourceShelfID = shelfID
+        model.fileSections = NotchCatalog.sections(
             kinds: urls.map { FileKind(url: $0) },
-            formats: formats,
-            tools: FileTool.available(for: urls, tools: tools),
+            formats: WheelOrdering.formats(formats, for: urls),
+            tools: WheelOrdering.tools(FileTool.available(for: urls, tools: tools), for: urls),
             helper: helper
         )
-        if urls.isEmpty, hasFreshText { model.cards = NotchCatalog.forCopiedText }
-        model.showsMore = false
+        model.asksForOptions = false
         model.highlight = nil
-        model.page = .cards
+        model.page = .files
     }
 
     private func showClipboard() {
@@ -167,7 +285,7 @@ final class NotchController {
               NotchLayout.isNearNotch(point, screen: screen.frame, topInset: Self.topInset(of: screen))
         else { return }
         isOpenForDrag = true
-        showCards(for: urls)
+        showFiles(urls)
         present(takingKeyboard: false, on: screen)
     }
 
@@ -184,9 +302,12 @@ final class NotchController {
     }
 
     private func dropCard(at point: CGPoint) -> NotchCard? {
-        guard model.page == .cards else { return nil }
-        let cards = model.topCards
-        return NotchLayout.card(at: point, count: cards.count, topInset: model.topInset).map { cards[$0] }
+        cardIndex(at: point).map { model.pageCards[$0] }
+    }
+
+    private func cardIndex(at point: CGPoint) -> Int? {
+        guard model.page == .files, !model.urls.isEmpty else { return nil }
+        return NotchLayout.frames(model.sections, top: model.contentTop).firstIndex { $0.contains(point) }
     }
 
     private func dropped(_ urls: [URL], at point: CGPoint) {
@@ -207,21 +328,16 @@ final class NotchController {
     func choose(_ card: NotchCard) {
         let urls = model.urls
         switch card.action {
-        case .more:
-            model.showsMore.toggle()
-        case .formats:
-            model.highlight = nil
-            model.page = .formats
         case .papers:
             model.highlight = nil
             model.page = .papers
-        case .clipboard:
-            showClipboard()
         case .qr:
             showQR()
         case .command(let command):
+            let modifiers: NSEvent.ModifierFlags = model.asksForOptions ? .option : []
+            let shelfID = sourceShelfID
             close()
-            onCommand?(command, urls)
+            onCommand?(command, urls, modifiers, shelfID)
         case .paper(let paper):
             close()
             withRealFiles(urls) { files in
@@ -238,16 +354,10 @@ final class NotchController {
         case .transliterate:
             close()
             pasteCopiedText(Transliterator.switched)
-        case .capture:
-            capture()
-        case .snippets:
-            showSnippets()
+        case .capture(let mode):
+            capture(mode)
         case .saveSnippet:
             edit(Snippet(title: "", text: NSPasteboard.general.string(forType: .string) ?? ""), isNew: true)
-        case .windows:
-            showWindows()
-        case .monitor:
-            showMonitor()
         case .newShelf:
             close()
             onNewShelf?()
@@ -283,12 +393,12 @@ final class NotchController {
 
     // MARK: Screenshots
 
-    func capture() {
+    func capture(_ mode: CaptureMode = .area) {
         close()
         Task {
             // So the panel isn't in the picture.
             try? await Task.sleep(for: .milliseconds(250))
-            ScreenCapturer.shared.capture()
+            ScreenCapturer.shared.capture(mode)
         }
     }
 
@@ -301,7 +411,7 @@ final class NotchController {
     func openCapture(in tool: FileTool) {
         guard let result = model.result else { return }
         close()
-        onCommand?(.tool(tool), result.saved)
+        onCommand?(.tool(tool), result.saved, [], nil)
     }
 
     func keepCapture() {
@@ -423,6 +533,11 @@ final class NotchController {
         show(NotchResult(saved: saved, originals: originals, trashed: trashed))
     }
 
+    /// A recent screenshot, with everything a new one offers.
+    func openRecentCapture(_ file: URL) {
+        captured(file)
+    }
+
     private func show(_ result: NotchResult) {
         model.result = result
         model.page = .result
@@ -509,8 +624,10 @@ final class NotchController {
         max(screen.safeAreaInsets.top, screen.frame.maxY - screen.visibleFrame.maxY, 24)
     }
 
-    private func present(takingKeyboard: Bool, on screen: NSScreen? = nil) {
+    private func present(takingKeyboard: Bool, instantly: Bool? = nil, on screen: NSScreen? = nil) {
         hideTask?.cancel()
+        isBesideWheel = false
+        model.opensInstantly = instantly ?? takingKeyboard
         resultTask?.cancel()
         isHoveringResult = false
         let pointer = NSEvent.mouseLocation
@@ -535,6 +652,9 @@ final class NotchController {
         thumbnailTask?.cancel()
         // Pictures of windows may show private pages.
         model.windowImages = [:]
+        captureImagesTask?.cancel()
+        model.captureImages = [:]
+        isBesideWheel = false
         model.isDropping = false
         isOpenForDrag = false
         resultTask?.cancel()
@@ -545,7 +665,7 @@ final class NotchController {
             return
         }
         hideTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(180))
+            try? await Task.sleep(for: .milliseconds(140))
             guard let self, !Task.isCancelled else { return }
             self.panel.orderOut(nil)
         }
@@ -557,8 +677,7 @@ final class NotchController {
         dropView.onHover = { [weak self] point in
             guard let self else { return }
             self.model.isDropping = point != nil
-            let card = point.flatMap { self.dropCard(at: $0) }
-            self.model.highlight = card.flatMap { self.model.topCards.firstIndex(of: $0) }
+            self.model.highlight = point.flatMap { self.cardIndex(at: $0) }
         }
         dropView.accepts = { [weak self] point in
             self?.dropCard(at: point) != nil
@@ -578,7 +697,14 @@ final class NotchController {
         }
         // A click anywhere else closes the panel, like a menu.
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.close() }
+            MainActor.assumeIsolated {
+                // The wheel taking the keyboard isn't a click elsewhere.
+                guard let self, !self.isBesideWheel else { return }
+                self.close()
+            }
+        }
+        NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.isBesideWheel = false }
         }
         return panel
     }
@@ -591,9 +717,14 @@ final class NotchController {
             goBack()
             return true
         }
+        // Tab goes to the next part; in the text editor it moves between fields.
+        if key == kVK_Tab, model.page != .snippetEditor, model.page != .result {
+            show((model.page.tab ?? .files).next(backwards: event.modifierFlags.contains(.shift)))
+            return true
+        }
         switch model.page {
         case .clipboard: return handleClipboardKey(event, key: key)
-        case .cards, .formats, .papers: return handleCardKey(event, key: key)
+        case .files, .papers, .capture: return handleCardKey(event, key: key)
         case .snippets: return handleSnippetKey(event, key: key)
         case .windows: return handleWindowKey(event, key: key)
         case .qr, .result, .snippetEditor, .monitor: return false
@@ -603,12 +734,13 @@ final class NotchController {
     /// Esc leaves a page behind a card first, then the panel.
     func goBack() {
         switch model.page {
-        case .formats, .papers:
-            model.highlight = nil
-            model.page = .cards
+        case .papers:
+            show(.files)
+        case .qr:
+            show(.clipboard)
         case .snippetEditor:
             showSnippets()
-        case .cards, .clipboard, .qr, .result, .snippets, .windows, .monitor:
+        case .files, .capture, .clipboard, .result, .snippets, .windows, .monitor:
             close()
         }
     }
@@ -620,22 +752,20 @@ final class NotchController {
             if number <= cards.count { choose(cards[number - 1]) }
             return true
         }
-        let step: Int
+        let direction: NotchLayout.Direction
         switch key {
-        case kVK_RightArrow, kVK_Tab: step = 1
-        case kVK_LeftArrow: step = -1
-        case kVK_DownArrow: step = NotchLayout.columns
-        case kVK_UpArrow: step = -NotchLayout.columns
+        case kVK_RightArrow: direction = .right
+        case kVK_LeftArrow: direction = .left
+        case kVK_DownArrow: direction = .down
+        case kVK_UpArrow: direction = .up
         case kVK_Return, kVK_ANSI_KeypadEnter:
-            choose(cards[min(model.highlight ?? 0, cards.count - 1)])
+            if let index = model.highlight, cards.indices.contains(index) { choose(cards[index]) }
             return true
         default: return false
         }
-        guard let current = model.highlight else {
-            model.highlight = 0
-            return true
-        }
-        model.highlight = min(max(current + step, 0), cards.count - 1)
+        model.highlight = model.highlight.map {
+            NotchLayout.step(from: $0, direction, in: NotchLayout.frames(model.sections, top: 0))
+        } ?? 0
         return true
     }
 
@@ -670,8 +800,18 @@ final class NotchController {
         let windows = model.windows
         guard !windows.isEmpty else { return false }
         let index = min(model.highlight ?? 0, windows.count - 1)
+        if event.modifierFlags.contains(.command) {
+            switch key {
+            case kVK_LeftArrow: moveHighlightedWindow(to: .left)
+            case kVK_RightArrow: moveHighlightedWindow(to: .right)
+            case kVK_UpArrow: moveHighlightedWindow(to: .full)
+            case kVK_DownArrow: pairHighlightedWindow()
+            default: return false
+            }
+            return true
+        }
         switch key {
-        case kVK_RightArrow, kVK_Tab: model.highlight = (index + 1) % windows.count
+        case kVK_RightArrow: model.highlight = (index + 1) % windows.count
         case kVK_LeftArrow: model.highlight = (index + windows.count - 1) % windows.count
         case kVK_DownArrow: model.highlight = min(index + NotchLayout.columns, windows.count - 1)
         case kVK_UpArrow: model.highlight = max(index - NotchLayout.columns, 0)

@@ -1,4 +1,4 @@
-# Prečica 3.0.0
+# Prečica 4.0.0
 
 ## Instalacija
 U Terminalu: `sh ~/Downloads/Precica/napravi.sh` (ili putanja gde je folder). Skripta sklapa aplikaciju i otvara instalaciju.
@@ -9,14 +9,17 @@ Posle instalacije otvori Precica iz foldera Applications. Zatim u starim aplikac
 ## Prečice
 | Prečica | Šta radi |
 | --- | --- |
-| ⇧⌘Space | Notch sa karticama za selektovani fajl |
-| ⇧⌘V | Kopirano |
-| ⇧⌘2 | Snimak ekrana (Space bira ceo prozor) |
-| ⌃⌥S | Gotovi tekstovi |
+| ⌃⌥Space | Krug i notch zajedno, za ono što je selektovano. Bez selekcije: snimak, prozori, kopirano, tekstovi, QR kod, monitor |
+| ⇧⌘Space | Samo notch |
+| ⇧⌘2 | Snimak dela ekrana (Space bira ceo prozor) |
 | ⌥Tab | Prozori; slovo prelazi na prozor |
-| ⌃⌥Space | Krug pored strelice |
-| 1 do 9 | Bira karticu |
+| ⇧⌘V | Kopirano |
+| ⌃⌥S | Gotovi tekstovi |
 | ⇧, ⇧⌥ ili ⌃ dok vučeš fajl | Krug za konverziju, alate ili radnje |
+
+Kad su krug i notch otvoreni zajedno: strelice i slova rade u krugu, brojevi 1 do 9 u notchu, Esc zatvara oba.
+U samom notchu Tab ide na sledeću karticu: Fajl, Snimak, Prozori, Kopirano, Tekstovi, Monitor.
+Na kartici Prozori ⌘ i strelica raspoređuju prozor: levo, desno, ceo ekran (gore), dva uporedo (dole).
 
 ## Dozvole
 - Screen Recording: snimci ekrana, sličice i naslovi prozora

@@ -162,7 +162,7 @@ struct ConvertOptionsTests {
                 // The label pill's padding is 12 pt a side.
                 let width = (hint as NSString).size(withAttributes: [.font: font]).width + 24
                 #expect(width < WheelGeometry.panelSide - 20, "\(hint): \(width)")
-                #expect(hint.contains("⌥Return") == hasOptions)
+                #expect(hint.contains("⌥Enter") == hasOptions)
             }
         }
     }

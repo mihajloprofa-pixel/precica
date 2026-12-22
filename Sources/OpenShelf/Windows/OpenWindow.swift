@@ -35,6 +35,15 @@ enum WindowLetters {
     }
 }
 
+extension [OpenWindow] {
+    /// The window that goes beside the one at `index`: the one in front, or
+    /// the next one when that is the one in front.
+    func partner(of index: Int) -> OpenWindow? {
+        let other = index == 0 ? 1 : 0
+        return indices.contains(index) && indices.contains(other) ? self[other] : nil
+    }
+}
+
 /// Where a window goes on its screen.
 enum WindowPlace: CaseIterable, Sendable {
     case left, right, full
@@ -44,6 +53,14 @@ enum WindowPlace: CaseIterable, Sendable {
         case .left: "Levo"
         case .right: "Desno"
         case .full: "Ceo ekran"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .left: "rectangle.lefthalf.filled"
+        case .right: "rectangle.righthalf.filled"
+        case .full: "rectangle.fill"
         }
     }
 

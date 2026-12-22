@@ -37,8 +37,8 @@ enum WheelSlot: Hashable {
     var label: String? {
         switch self {
         case .item(let item): item.title
-        case .more(let page, let count): "More · \(page + 1) of \(count)"
-        case .back(let page, let count): "Back · \(page + 1) of \(count)"
+        case .more(let page, let count): "Još · \(page + 1) od \(count)"
+        case .back(let page, let count): "Nazad · \(page + 1) od \(count)"
         case .empty: nil
         }
     }

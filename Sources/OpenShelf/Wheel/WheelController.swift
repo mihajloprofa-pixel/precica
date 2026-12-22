@@ -29,6 +29,8 @@ final class WheelModel {
     /// Whether ⌘ is held on a keyboard wheel, showing each wedge's number key.
     var showsBadges = false
     var isPresented = false
+    /// Opened or moved with a key, so nothing should animate.
+    var isInstant = false
     /// What has been typed to search the wheel; nil while not searching.
     var search: WheelSearchQuery?
     /// Each search result's label, with the wheels it sits under.
@@ -40,7 +42,7 @@ final class WheelModel {
     /// or that nothing matches.
     var searchResultLabel: String? {
         guard search?.isEmpty == false else { return nil }
-        guard !items.isEmpty else { return "No tool matches" }
+        guard !items.isEmpty else { return "Nema rezultata" }
         guard let highlighted else { return nil }
         if let item = highlighted.item { return searchLabels[item.command] ?? item.title }
         return highlighted.label
@@ -71,6 +73,11 @@ final class WheelController {
     /// keyboard wheel don't count. The last value is the shelf these files
     /// were dragged or selected from, if any.
     var onDrop: ((WheelItem, [URL], NSEvent.ModifierFlags, Shelf.ID?) -> Void)?
+    /// A keyboard wheel closed: something ran, Esc, or a click elsewhere.
+    var onKeyboardClosed: (() -> Void)?
+    /// A number from 1 to 9 typed on a keyboard wheel while not searching;
+    /// returns whether it was used.
+    var onNumber: ((Int) -> Bool)?
     /// Supplies each wheel's wedges for the files of a keyboard session.
     var itemsProvider: ((WheelKind, [URL]) -> [WheelItem])?
 
@@ -162,6 +169,7 @@ final class WheelController {
             frame = frame.clamped(to: screen.frame)
         }
         panel.setFrame(frame, display: false)
+        model.isInstant = isInKeyboardMode
         panel.orderFrontRegardless()
         model.isPresented = true
     }
@@ -169,7 +177,9 @@ final class WheelController {
     /// Hides the wheel. The short default delay lets a drop that coincides with
     /// the mouse-up reach the panel before it disappears.
     func dismiss(after delay: Duration = .milliseconds(200)) {
+        let wasInKeyboardMode = isInKeyboardMode
         endKeyboardMode()
+        if wasInKeyboardMode { onKeyboardClosed?() }
         cancelDwell()
         // Files promised to a drop on More or Back that nothing ran on.
         PromisedFiles.shared.wheelDidClose()
@@ -215,6 +225,7 @@ final class WheelController {
     /// Moves the highlight one wedge with the keyboard, over More or Back too
     /// but not empty wedges.
     func step(_ direction: WheelStepDirection) {
+        model.isInstant = true
         guard model.isPresented, !isAbsorbingDrop else { return }
         guard let next = WheelKeyboardNavigator.step(from: model.highlightedSlot, in: model.slots, direction: direction) else { return }
         setHighlight(next)
@@ -226,7 +237,7 @@ final class WheelController {
     func confirmHighlighted(with urls: [URL]) -> Bool {
         guard model.isPresented, !isAbsorbingDrop, !urls.isEmpty else { return false }
         guard let slot = model.highlightedSlot, let highlighted = model.highlighted else {
-            showHint("Choose a wedge with the arrow keys")
+            showHint("Izaberi strelicama")
             return false
         }
         guard let item = highlighted.item else {
@@ -314,6 +325,16 @@ final class WheelController {
         for kind in WheelCycle.order {
             itemsByKind[kind] = itemsProvider(kind, urls)
         }
+        return open(itemsByKind, for: urls, at: location, sourceShelfID: sourceShelfID)
+    }
+
+    /// Opens a keyboard wheel that needs no files.
+    @discardableResult
+    func presentQuick(at location: NSPoint) -> Bool {
+        open([.actions: QuickAction.allCases.map(WheelItem.quick)], for: [], at: location, sourceShelfID: nil)
+    }
+
+    private func open(_ itemsByKind: [WheelKind: [WheelItem]], for urls: [URL], at location: NSPoint, sourceShelfID: Shelf.ID?) -> Bool {
         let available = WheelCycle.available { !(itemsByKind[$0] ?? []).isEmpty }
         guard let first = available.first else { return false }
 
@@ -364,7 +385,7 @@ final class WheelController {
         )
         updateSummary(for: urls)
         model.wheelName = kind.shortTitle
-        takeKeyboard(hint: "Click to run · Esc closes")
+        takeKeyboard(hint: "Klik pokreće · Esc zatvara")
     }
 
     /// Lets the open wheel take keys and clicks for the keyboard session.
@@ -383,7 +404,10 @@ final class WheelController {
             MainActor.assumeIsolated {
                 // Clicking anywhere else closes the wheel.
                 guard let self, self.isInKeyboardMode else { return }
+                self.endKeyboardMode()
                 self.dismiss(after: .zero)
+                // The window that was clicked has the keyboard only after this.
+                Task { @MainActor in self.onKeyboardClosed?() }
             }
         }
         model.showsBadges = NSEvent.modifierFlags.contains(.command)
@@ -424,7 +448,7 @@ final class WheelController {
         keyboardSession = session
         present(items, at: location ?? NSPoint(x: panel.frame.midX, y: panel.frame.midY))
         updateSummary(for: session.urls)
-        model.wheelName = kind.shortTitle
+        model.wheelName = session.urls.isEmpty ? nil : kind.shortTitle
         // Start on the first wedge so Return does something straight away.
         setHighlight(items.isEmpty ? nil : 0)
         // On switching to it with Tab or a tap; the hint the wheel opened
@@ -465,6 +489,10 @@ final class WheelController {
                 return true
             }
             return runBadge(event.charactersIgnoringModifiers ?? "", modifiers: event.modifierFlags)
+        }
+        if model.search == nil, event.modifierFlags.isDisjoint(with: [.control, .option, .shift]),
+           let number = NotchController.number(for: Int(event.keyCode)), onNumber?(number) == true {
+            return true
         }
         if let handled = handleSearchKey(event) { return handled }
         switch Int(event.keyCode) {
@@ -651,7 +679,7 @@ final class WheelController {
     private func updateSummary(for urls: [URL]) {
         guard !urls.isEmpty, urls != summarizedURLs else { return }
         summarizedURLs = urls
-        let count = urls.count == 1 ? "1 item" : "\(urls.count) items"
+        let count = urls.count == 1 ? "1 stavka" : "Stavki: \(urls.count)"
         // Promised files have no size until they arrive.
         guard !PromisedFiles.arePlaceholders(urls), let bytes = FileActions.totalFileSize(of: urls) else {
             model.dragSummary = count
@@ -684,6 +712,7 @@ final class WheelController {
             guard !hasHoverReading || wedge != lastHoverWedge else { return }
             hasHoverReading = true
             lastHoverWedge = wedge
+            model.isInstant = false
             setHighlight(wedge)
         }
         dropView.onDrop = { [weak self] wedge, urls in
@@ -711,6 +740,7 @@ final class WheelController {
             guard !hasHoverReading || wedge != lastHoverWedge else { return }
             hasHoverReading = true
             lastHoverWedge = wedge
+            model.isInstant = false
             if let wedge, model.slots[safe: wedge]?.isEmpty == false { setHighlight(wedge) }
         }
         dropView.onClick = { [weak self] wedge in

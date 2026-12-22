@@ -43,7 +43,7 @@ struct OpenShelfApp: App {
 
     /// Shows the global shortcut next to the item when it can be expressed.
     @ViewBuilder private var openWheelButton: some View {
-        let button = Button("Otvori krug za selekciju") { appDelegate.openWheelForSelection() }
+        let button = Button("Otvori krug i notch") { appDelegate.openWheelForSelection() }
         if let combo = Preferences.shared.openWheelShortcut, let key = combo.keyEquivalent {
             button.keyboardShortcut(key, modifiers: combo.eventModifiers)
         } else {

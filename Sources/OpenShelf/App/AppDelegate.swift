@@ -7,7 +7,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let notch = NotchController()
     private let dragMonitor = DragMonitor(preferences: .shared)
     private var hasShownMoreFormatsHint = false
-    private var emptyShortcutPresses = RepeatedEmptyPress()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Keeps the app out of the Dock when launched without the bundle's LSUIElement (e.g. `swift run`).
@@ -54,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.wheel.step(direction)
         }
         dragMonitor.onArrowsBlocked = { [weak self] in
-            self?.wheel.showHint("Let go of ⌃ or ⌘, then use the arrow keys")
+            self?.wheel.showHint("Pusti ⌃ ili ⌘, pa koristi strelice")
         }
         dragMonitor.onConfirm = { [weak self] urls in
             self?.wheel.confirmHighlighted(with: urls) ?? false
@@ -75,12 +74,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Connects the notch panel to the shortcuts, drags and finished jobs.
     private func startNotch() {
-        notch.onCommand = { [weak self] command, urls in
-            self?.perform(command, on: urls, modifiers: [], sourceShelfID: nil)
+        notch.onCommand = { [weak self] command, urls, modifiers, shelfID in
+            self?.perform(command, on: urls, modifiers: modifiers, sourceShelfID: shelfID)
         }
         notch.selection = { [weak self] in
-            self?.selectedFiles() ?? []
+            self?.selectedFiles() ?? ([], nil)
         }
+        notch.join(wheel)
         notch.onNewShelf = { [weak self] in
             self?.shelves.newShelf()
         }
@@ -135,18 +135,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ScreenCapturer.shared.start()
     }
 
-    /// The files selected on a shelf with the keyboard, else in Finder when
-    /// it's in front; none otherwise.
-    private func selectedFiles() -> [URL] {
-        if let urls = shelves.keyShelfSelection, !urls.isEmpty { return urls }
+    /// The files selected on the shelf in front, else in Finder when it's in
+    /// front; none otherwise.
+    private func selectedFiles() -> (urls: [URL], shelfID: Shelf.ID?) {
+        let keySelection = shelves.keyShelfSelection
+        let source = WheelSelectionSource.choose(
+            keyShelfSelection: keySelection,
+            recentShelfSelection: shelves.recentShelfSelection,
+            isOpenShelfFrontmost: NSApp.isActive
+        )
+        if case .shelf(let urls) = source {
+            return (urls, ((keySelection == urls) ? shelves.keyShelf : shelves.recentShelf)?.id)
+        }
         let outcome = FinderSelection.resolve(frontmostBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) {
             try FinderSelection.fetchFromFinder()
         }
-        if case .files(let urls) = outcome { return urls }
-        if outcome == .notPermitted, let toast = FinderSelection.toast(for: outcome) {
+        if case .files(let urls) = outcome { return (urls, nil) }
+        if let toast = FinderSelection.toast(for: outcome) {
             ToastController.shared.show(toast, for: .seconds(5))
         }
-        return []
+        return ([], nil)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -161,55 +169,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    /// Opens a keyboard-driven wheel for the selected shelf items or, when no
-    /// shelf has focus with a selection, the files selected in Finder.
+    /// The main shortcut: the notch panel and a wheel together, for what's
+    /// selected or, with nothing selected, for the screen and the clipboard.
+    /// Again closes both.
     func openWheelForSelection() {
-        let keySelection = shelves.keyShelfSelection
-        let source = WheelSelectionSource.choose(
-            keyShelfSelection: keySelection,
-            recentShelfSelection: shelves.recentShelfSelection,
-            isOpenShelfFrontmost: NSApp.isActive
-        )
-        guard case .shelf(let urls) = source else {
-            openWheelForFinderSelection()
+        guard !wheel.isInKeyboardMode else {
+            wheel.dismiss(after: .zero)
             return
         }
-        emptyShortcutPresses.reset()
-        // Whichever selection `choose` picked names the shelf it came from.
-        let sourceShelf = (keySelection == urls) ? shelves.keyShelf : shelves.recentShelf
-        let location = NSEvent.mouseLocation
-        if wheel.presentForKeyboard(urls: urls, at: location, sourceShelfID: sourceShelf?.id) {
-            TourProgress.shared.record(.keyboardWheelOpened(urls))
-        } else {
-            ToastController.shared.show(Toast(systemImage: "nosign", title: "Nothing to do with these files"), near: location)
+        let pointer = NSEvent.mouseLocation
+        let (urls, shelfID) = selectedFiles()
+        let covered = notch.presentBesideWheel(for: urls, shelfID: shelfID)
+        let screen = NSScreen.screens.first { $0.frame.contains(pointer) } ?? NSScreen.main
+        let location = screen.map { WheelPlacement.centre(near: pointer, clearOf: covered, on: $0.visibleFrame) } ?? pointer
+        guard !urls.isEmpty else {
+            wheel.presentQuick(at: location)
+            return
         }
+        wheel.presentForKeyboard(urls: urls, at: location, sourceShelfID: shelfID)
+        TourProgress.shared.record(.keyboardWheelOpened(urls))
     }
 
-    /// Opens a keyboard-driven wheel for the files selected in Finder.
-    func openWheelForFinderSelection() {
-        let location = NSEvent.mouseLocation
-        let outcome = FinderSelection.resolve(frontmostBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) {
-            try FinderSelection.fetchFromFinder()
-        }
-        if outcome != .noSelection && outcome != .finderNotFrontmost {
-            emptyShortcutPresses.reset()
-        } else if emptyShortcutPresses.record(at: .now) {
-            SettingsWindowController.shared.show()
-            return
-        }
-        if case .files(let urls) = outcome {
-            if wheel.presentForKeyboard(urls: urls, at: location) {
-                TourProgress.shared.record(.keyboardWheelOpened(urls))
-            } else {
-                ToastController.shared.show(Toast(systemImage: "nosign", title: "Nothing to do with these files"), near: location)
-            }
-            return
-        }
-        if let toast = FinderSelection.toast(for: outcome, shortcut: Preferences.shared.openWheelShortcut) {
-            ToastController.shared.show(toast, near: location, for: .seconds(outcome == .notPermitted ? 5 : 2))
-        }
-        if outcome == .notPermitted, let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
-            NSWorkspace.shared.open(url)
+    private func perform(_ action: QuickAction) {
+        switch action {
+        case .capture: notch.capture()
+        case .captureText: notch.capture(.text)
+        case .windows: notch.open(.windows)
+        case .clipboard: notch.open(.clipboard)
+        case .snippets: notch.open(.snippets)
+        case .monitor: notch.open(.monitor)
+        case .qr: notch.openQR()
         }
     }
 
@@ -299,6 +288,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ConversionRunner.shared.convert(urls, to: format, sourceShelfID: sourceShelfID)
         case .tool(let tool):
             ToolLauncher.open(tool, with: urls, sourceShelfID: sourceShelfID)
+        case .quick(let action):
+            perform(action)
         }
     }
 

@@ -106,10 +106,10 @@ enum TourStep: String, CaseIterable, Identifiable {
         switch self {
         case .convert: "PNG"
         case .markdown: "PDF"
-        case .tools: "Crop"
-        case .pdf: "Pages or Split"
-        case .video: "Trim"
-        case .shelf: "Shelf"
+        case .tools: "Iseci kadar"
+        case .pdf: "Strane or Podeli"
+        case .video: "Skrati"
+        case .shelf: "Na policu"
         case .options: "MP4 or GIF"
         case .welcome, .keyboard, .finish: ""
         }

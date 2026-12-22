@@ -23,7 +23,7 @@ struct GeneralSettingsPane: View {
                     }
                 Toggle("Show in menu bar", isOn: $preferences.showsMenuBarIcon)
             } footer: {
-                Text("Menu bar icon hidden or out of sight, behind the notch or in the menu bar's overflow? Open OpenShelf again from Finder or Spotlight to come back here, or press the wheel shortcut twice with no files selected.")
+                Text("Menu bar icon hidden or out of sight, behind the notch or in the menu bar's overflow? Open OpenShelf again from Finder or Spotlight to come back here, or choose Podešavanja in the notch panel.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

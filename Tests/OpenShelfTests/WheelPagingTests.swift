@@ -52,8 +52,8 @@ struct WheelPagingTests {
     }
 
     @Test func pageTurnSlotsDescribeTheirPage() {
-        #expect(WheelSlot.more(toPage: 1, of: 2).label == "More · 2 of 2")
-        #expect(WheelSlot.back(toPage: 0, of: 2).label == "Back · 1 of 2")
+        #expect(WheelSlot.more(toPage: 1, of: 2).label == "Još · 2 od 2")
+        #expect(WheelSlot.back(toPage: 0, of: 2).label == "Nazad · 1 od 2")
         #expect(WheelSlot.more(toPage: 1, of: 2).accessibilityLabel == "More options, page 2 of 2")
         #expect(WheelSlot.back(toPage: 0, of: 2).accessibilityLabel == "Back to page 1 of 2")
         #expect(WheelSlot.empty.label == nil)

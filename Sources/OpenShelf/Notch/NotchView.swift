@@ -5,7 +5,7 @@ final class NotchHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// The panel's look: black like the camera housing it hangs from.
+/// The panel's look: black beside the camera housing it hangs from, then ice.
 struct NotchView: View {
     @Bindable var model: NotchModel
     let controller: NotchController
@@ -16,56 +16,70 @@ struct NotchView: View {
         self.controller = controller
     }
 
+    private static let shape = UnevenRoundedRectangle(bottomLeadingRadius: 24, bottomTrailingRadius: 24, style: .continuous)
+
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 Color.clear.frame(height: model.topInset)
+                TabBar(current: model.page.tab, choose: controller.show)
                 header
                 page
                     .padding(.horizontal, NotchLayout.margin)
                     .padding(.bottom, NotchLayout.margin)
             }
             .frame(width: NotchLayout.size.width, alignment: .topLeading)
-            .background(
-                UnevenRoundedRectangle(bottomLeadingRadius: 24, bottomTrailingRadius: 24, style: .continuous)
-                    .fill(Color.black)
-            )
+            .background(alignment: .top) {
+                LinearGradient(stops: [.init(color: .black, location: 0.55), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: model.topInset + 14)
+                    .clipShape(Self.shape)
+            }
+            .background { WinterGlass(shape: Self.shape) }
             .onHover { controller.hoverResult($0) }
             Spacer(minLength: 0)
         }
         .frame(width: NotchLayout.size.width, height: NotchLayout.size.height, alignment: .top)
-        .offset(y: model.isPresented || reduceMotion ? 0 : -NotchLayout.size.height)
+        .offset(y: model.isPresented || reduceMotion || model.opensInstantly ? 0 : -14)
         .opacity(model.isPresented ? 1 : 0)
-        .animation(reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.3, dampingFraction: 0.86), value: model.isPresented)
+        .animation(animation, value: model.isPresented)
         .environment(\.colorScheme, .dark)
         .foregroundStyle(.white)
+        .tint(Winter.ice)
     }
 
-    private var header: some View {
-        HStack(spacing: 8) {
-            if [.formats, .papers, .snippetEditor].contains(model.page) {
-                Button { controller.goBack() } label: { Image(systemName: "chevron.left") }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Nazad")
+    private var animation: Animation? {
+        guard model.isPresented else { return .easeOut(duration: 0.12) }
+        return model.opensInstantly ? nil : Winter.easeOut(0.18)
+    }
+
+    @ViewBuilder private var header: some View {
+        if let heading = model.heading {
+            HStack(spacing: 8) {
+                if [.papers, .qr, .snippetEditor].contains(model.page) {
+                    Button { controller.goBack() } label: { Image(systemName: "chevron.left") }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Nazad")
+                }
+                Text(heading)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 8)
+                if model.isDropping {
+                    Text("Pusti na karticu")
+                }
             }
-            Text(model.heading)
-                .lineLimit(1)
-                .truncationMode(.middle)
-            Spacer(minLength: 8)
-            if model.isDropping {
-                Text("Pusti na karticu")
-            }
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(Winter.secondary)
+            .padding(.horizontal, NotchLayout.margin)
+            .frame(height: NotchLayout.headerHeight, alignment: .top)
         }
-        .font(.system(size: 12, weight: .medium))
-        .foregroundStyle(.white.opacity(0.7))
-        .padding(.horizontal, NotchLayout.margin)
-        .frame(height: NotchLayout.headerHeight)
     }
 
     @ViewBuilder private var page: some View {
         switch model.page {
-        case .cards: cardsPage
-        case .formats, .papers: CardGrid(cards: model.pageCards, offset: 0, highlight: model.highlight, choose: controller.choose)
+        case .files: filesPage
+        case .papers: sections
+        case .capture: capturePage
         case .clipboard: ClipboardPage(model: model, controller: controller)
         case .qr: QRPage(model: model, controller: controller)
         case .result: ResultPage(model: model, controller: controller)
@@ -76,16 +90,136 @@ struct NotchView: View {
         }
     }
 
-    private var cardsPage: some View {
-        VStack(alignment: .leading, spacing: NotchLayout.gap) {
-            HStack(spacing: NotchLayout.gap) {
-                ForEach(Array(model.topCards.enumerated()), id: \.element.id) { index, card in
-                    CardButton(card: card, number: index + 1, isHighlighted: model.highlight == index) { controller.choose(card) }
-                        .frame(width: NotchLayout.cardWidth, height: NotchLayout.cardHeight)
+    private var sections: some View { CardSections(model: model, choose: controller.choose) }
+
+    @ViewBuilder private var filesPage: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if model.urls.isEmpty {
+                VStack(spacing: 6) {
+                    Image(systemName: "doc.badge.arrow.up").font(.system(size: 24)).foregroundStyle(Winter.ice)
+                    Text("Selektuj fajlove u Finderu pa otvori ponovo, ili ih prevuci do vrha ekrana.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Winter.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: NotchLayout.emptyHintHeight)
+            }
+            sections
+        }
+    }
+
+    private var capturePage: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            sections
+            if !model.recentCaptures.isEmpty {
+                HStack {
+                    SectionTitle(text: "Poslednji snimci")
+                    Spacer()
+                    Button("Svi snimci") { controller.openCaptures() }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Winter.ice)
+                }
+                .padding(.top, NotchLayout.gap)
+                HStack(spacing: NotchLayout.gap) {
+                    ForEach(model.recentCaptures, id: \.self) { file in
+                        RecentCapture(file: file, image: model.captureImages[file]) { controller.openRecentCapture(file) }
+                    }
                 }
             }
-            if model.showsMore {
-                CardGrid(cards: model.cards.more, offset: model.topCards.count, highlight: model.highlight, choose: controller.choose)
+        }
+    }
+}
+
+private struct TabBar: View {
+    let current: NotchTab?
+    let choose: (NotchTab) -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(NotchTab.allCases, id: \.self) { tab in
+                TabButton(tab: tab, isCurrent: tab == current) { choose(tab) }
+            }
+        }
+        .padding(.horizontal, NotchLayout.margin)
+        .padding(.vertical, 8)
+        .frame(height: NotchLayout.tabsHeight)
+    }
+}
+
+private struct TabButton: View {
+    let tab: NotchTab
+    let isCurrent: Bool
+    let action: () -> Void
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: tab.symbolName).font(.system(size: 12))
+                Text(tab.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .foregroundStyle(isCurrent ? Winter.navy : .white)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Winter.fill(isCurrent, isHovering, rest: 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+    }
+}
+
+private struct SectionTitle: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(Winter.secondary)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The page's titled cards, laid out as `NotchLayout.frames` says.
+private struct CardSections: View {
+    @Bindable var model: NotchModel
+    let choose: (NotchCard) -> Void
+
+    var body: some View {
+        let sections = model.sections
+        VStack(alignment: .leading, spacing: NotchLayout.gap) {
+            ForEach(Array(sections.enumerated()), id: \.offset) { position, section in
+                let offset = sections.prefix(position).map(\.cards.count).reduce(0, +)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack {
+                        SectionTitle(text: section.title)
+                        Spacer()
+                        if section.title == NotchCatalog.convertTitle {
+                            Toggle("Podesi kvalitet pre izvoza", isOn: $model.asksForOptions)
+                                .toggleStyle(.checkbox)
+                                .font(.system(size: 12))
+                                .foregroundStyle(Winter.secondary)
+                        }
+                    }
+                    .frame(height: NotchLayout.sectionTitleHeight, alignment: .center)
+                    grid(section, offset: offset)
+                }
+            }
+        }
+    }
+
+    private func grid(_ section: NotchSection, offset: Int) -> some View {
+        let columns = NotchLayout.columns(section.style), width = NotchLayout.width(columns: columns)
+        return VStack(alignment: .leading, spacing: NotchLayout.gap) {
+            ForEach(Array(stride(from: 0, to: section.cards.count, by: columns)), id: \.self) { start in
+                HStack(spacing: NotchLayout.gap) {
+                    ForEach(start..<min(start + columns, section.cards.count), id: \.self) { index in
+                        let card = section.cards[index], number = offset + index
+                        CardButton(card: card, number: number + 1, style: section.style, isHighlighted: model.highlight == number) { choose(card) }
+                            .frame(width: width, height: NotchLayout.cardHeight(section.style))
+                    }
+                }
             }
         }
     }
@@ -94,33 +228,37 @@ struct NotchView: View {
 private struct CardButton: View {
     let card: NotchCard
     let number: Int
+    let style: NotchSection.Style
     let isHighlighted: Bool
     let action: () -> Void
     @State private var isHovering = false
 
     var body: some View {
+        let isLarge = style == .large
         Button(action: action) {
-            VStack(spacing: 7) {
+            VStack(spacing: isLarge ? 7 : 3) {
                 Image(systemName: card.symbolName)
-                    .font(.system(size: 19))
-                    .frame(height: 24)
+                    .font(.system(size: isLarge ? 20 : 14))
+                    .frame(height: isLarge ? 26 : 17)
                 Text(card.title)
-                    .font(.system(size: 12))
+                    .font(.system(size: isLarge ? 13 : 11, weight: .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .foregroundStyle(isHighlighted ? Winter.navy : .white)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(isHighlighted ? Color.accentColor : Color.white.opacity(isHovering ? 0.2 : 0.11))
+                RoundedRectangle(cornerRadius: isLarge ? 14 : 10, style: .continuous)
+                    .fill(Winter.fill(isHighlighted, isHovering))
+                    .strokeBorder(Winter.ice.opacity(0.18), lineWidth: 0.8)
             )
             .overlay(alignment: .topLeading) {
                 if number <= 9 {
                     Text("\(number)")
-                        .font(.system(size: 10, weight: .medium).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.65))
-                        .padding(6)
+                        .font(.system(size: isLarge ? 11 : 9, weight: .medium).monospacedDigit())
+                        .foregroundStyle(isHighlighted ? Winter.navy : Winter.secondary)
+                        .padding(isLarge ? 7 : 4)
                         .accessibilityHidden(true)
                 }
             }
@@ -128,41 +266,36 @@ private struct CardButton: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
+        .help(card.title)
         .accessibilityLabel(card.title)
     }
 }
 
-private struct CardGrid: View {
-    let cards: [NotchCard]
-    /// How many numbered cards come before these.
-    let offset: Int
-    let highlight: Int?
-    let choose: (NotchCard) -> Void
-
-    private let columns = Array(repeating: GridItem(.fixed(NotchLayout.cardWidth), spacing: NotchLayout.gap), count: NotchLayout.columns)
+private struct RecentCapture: View {
+    let file: URL
+    let image: CGImage?
+    let action: () -> Void
+    @State private var isHovering = false
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(showsIndicators: false) {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: NotchLayout.gap) {
-                    ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                        CardButton(card: card, number: offset + index + 1, isHighlighted: highlight == offset + index) { choose(card) }
-                            .frame(height: 62)
-                            .id(offset + index)
-                    }
+        Button(action: action) {
+            Group {
+                if let image {
+                    Image(decorative: image, scale: 2).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 5))
+                } else {
+                    Image(systemName: "photo").font(.system(size: 18)).foregroundStyle(Winter.secondary)
                 }
             }
-            .frame(height: height)
-            .onChange(of: highlight) { _, index in
-                if let index { proxy.scrollTo(index) }
-            }
+            .padding(6)
+            .frame(width: NotchLayout.cardWidth, height: 80)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Winter.fill(false, isHovering)))
+            .contentShape(Rectangle())
         }
-    }
-
-    /// Up to three rows; the rest scrolls.
-    private var height: CGFloat {
-        let rows = min((cards.count + NotchLayout.columns - 1) / NotchLayout.columns, 3)
-        return CGFloat(rows) * 62 + CGFloat(max(rows - 1, 0)) * NotchLayout.gap
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .onDrag { NSItemProvider(contentsOf: file) ?? NSItemProvider() }
+        .help(file.lastPathComponent)
+        .accessibilityLabel(file.lastPathComponent)
     }
 }
 
@@ -191,6 +324,13 @@ private struct ClipboardPage: View {
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.11)))
 
             if let notice { notice }
+
+            HStack(spacing: 8) {
+                ForEach(NotchCatalog.textCards) { card in
+                    Button { controller.choose(card) } label: { Label(card.title, systemImage: card.symbolName) }
+                }
+            }
+            .buttonStyle(NotchButtonStyle())
 
             if clips.isEmpty {
                 Text(model.query.isEmpty ? "Još ništa nije kopirano." : "Nema rezultata.")
@@ -293,7 +433,7 @@ private struct ClipRow: View {
         .frame(height: 44)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(isSelected ? Color.accentColor.opacity(0.75) : Color.white.opacity(isHovering ? 0.12 : 0))
+                .fill(isSelected ? Winter.ice.opacity(0.3) : Winter.ice.opacity(isHovering ? 0.12 : 0))
         )
         .contentShape(Rectangle())
         .onTapGesture { controller.use(clip) }

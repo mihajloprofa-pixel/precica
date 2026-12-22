@@ -4,36 +4,24 @@ import Foundation
 enum NotchAction: Hashable, Sendable {
     /// Something the wheel can do too.
     case command(WheelCommand)
-    /// Shows every format the files convert to.
-    case formats
     /// Shows the paper sizes for a PDF.
     case papers
     case paper(PDFPageSize.Paper)
     case airDrop
-    /// Shows the clipboard history.
-    case clipboard
     /// Shows the QR code maker.
     case qr
     /// Pastes what's copied without formatting.
     case plainText
     /// Takes a screenshot.
-    case capture
-    /// Shows the saved texts.
-    case snippets
+    case capture(CaptureMode)
     /// Saves what's copied as a new text.
     case saveSnippet
     /// Pastes what's copied in the other script.
     case transliterate
-    /// Shows the open windows.
-    case windows
-    /// Shows brightness, volume and resolution.
-    case monitor
     case newShelf
     /// Opens Settings where a free helper tool is installed.
     case install(ExtraTool)
     case settings
-    /// Shows the rest of the cards.
-    case more
 }
 
 struct NotchCard: Identifiable, Hashable, Sendable {
@@ -42,109 +30,110 @@ struct NotchCard: Identifiable, Hashable, Sendable {
     let action: NotchAction
 
     var id: NotchAction { action }
-
-    static let more = NotchCard(title: "Još", symbolName: "ellipsis", action: .more)
 }
 
-/// The cards for what's selected: up to three that fit it best, and the rest
-/// behind "Još". Only what applies to every file is offered. Pure, so the
-/// choice can be tested without files.
-enum NotchCatalog {
-    struct Cards: Equatable {
-        var main: [NotchCard]
-        var more: [NotchCard]
+/// A titled group of cards.
+struct NotchSection: Equatable, Sendable {
+    enum Style: Sendable {
+        /// Few cards, easy to hit.
+        case large
+        /// Many cards at once, for a file's formats and tools.
+        case compact
     }
 
-    static let mainCount = 3
+    let title: String
+    let cards: [NotchCard]
+    var style = Style.large
+}
 
-    private static let clipboardCard = NotchCard(title: "Kopirano", symbolName: "list.clipboard", action: .clipboard)
-    private static let qrCard = NotchCard(title: "QR kod", symbolName: "qrcode", action: .qr)
-    private static let captureCard = NotchCard(title: "Snimak", symbolName: "camera.viewfinder", action: .capture)
-    private static let textCards = [
+/// The panel's parts, always one click or Tab away.
+enum NotchTab: CaseIterable, Sendable {
+    case files, capture, windows, clipboard, snippets, monitor
+
+    var title: String {
+        switch self {
+        case .files: "Fajl"
+        case .capture: "Snimak"
+        case .windows: "Prozori"
+        case .clipboard: "Kopirano"
+        case .snippets: "Tekstovi"
+        case .monitor: "Monitor"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .files: "doc"
+        case .capture: "camera.viewfinder"
+        case .windows: "macwindow.on.rectangle"
+        case .clipboard: "list.clipboard"
+        case .snippets: "text.quote"
+        case .monitor: "display"
+        }
+    }
+
+    func next(backwards: Bool) -> NotchTab {
+        let all = Self.allCases
+        let index = all.firstIndex(of: self) ?? 0
+        return all[(index + (backwards ? all.count - 1 : 1)) % all.count]
+    }
+}
+
+/// The cards on each part. Only what applies to every file is offered. Pure,
+/// so the choice can be tested without files.
+enum NotchCatalog {
+    static let withoutFiles = [
+        NotchSection(title: "Ostalo", cards: [
+            NotchCard(title: "Nova polica", symbolName: "tray", action: .newShelf),
+            NotchCard(title: "Podešavanja", symbolName: "gearshape", action: .settings),
+        ]),
+    ]
+
+    /// What can be done with copied text.
+    static let textCards = [
+        NotchCard(title: "QR kod", symbolName: "qrcode", action: .qr),
         NotchCard(title: "Čist tekst", symbolName: "textformat", action: .plainText),
-        NotchCard(title: "Ćirilica/latinica", symbolName: "character.book.closed", action: .transliterate),
+        NotchCard(title: "Drugo pismo", symbolName: "character.book.closed", action: .transliterate),
+        NotchCard(title: "Sačuvaj tekst", symbolName: "text.badge.plus", action: .saveSnippet),
     ]
-    private static let screenCards = [
-        NotchCard(title: "Prozori", symbolName: "macwindow.on.rectangle", action: .windows),
-        NotchCard(title: "Monitor", symbolName: "display", action: .monitor),
-        NotchCard(title: "Nova polica", symbolName: "tray", action: .newShelf),
-        NotchCard(title: "Podešavanja", symbolName: "gearshape", action: .settings),
-    ]
-    private static let snippetsCard = NotchCard(title: "Gotovi tekstovi", symbolName: "text.quote", action: .snippets)
-    private static let saveSnippetCard = NotchCard(title: "Sačuvaj tekst", symbolName: "text.badge.plus", action: .saveSnippet)
 
-    /// With nothing selected: what works on the clipboard and the screen.
-    static let withoutFiles = Cards(
-        main: [clipboardCard, captureCard, qrCard],
-        more: [snippetsCard] + textCards + [saveSnippetCard] + screenCards
-    )
+    /// - Parameter canRepeat: Whether an area was captured before.
+    static func capture(canRepeat: Bool) -> [NotchSection] {
+        let modes = CaptureMode.allCases.filter { $0 != .sameArea || canRepeat }
+        return [NotchSection(title: "Snimi", cards: modes.map {
+            NotchCard(title: $0.title, symbolName: $0.symbolName, action: .capture($0))
+        })]
+    }
 
-    /// Right after copying text: what can be done with it.
-    static let forCopiedText = Cards(
-        main: [qrCard] + textCards,
-        more: [saveSnippetCard, snippetsCard, clipboardCard, captureCard] + screenCards
-    )
-
+    /// Everything the wheels offer for the files, on one page.
     /// - Parameters:
-    ///   - kinds: The kind of each file.
     ///   - formats: Formats every file converts to.
     ///   - tools: Tools that apply to every file.
     ///   - helper: A tool that isn't installed and would add conversions.
-    static func cards(kinds: [FileKind], formats: [OutputFormat], tools: [FileTool], helper: ExtraTool?) -> Cards {
-        guard let first = kinds.first else { return withoutFiles }
-        let kind: FileKind = kinds.allSatisfy { $0 == first } ? first : .other
-        let isSeveral = kinds.count > 1
-
-        func tool(_ tool: FileTool) -> NotchCard? {
-            tools.contains(tool) ? NotchCard(title: tool.shortName, symbolName: tool.notchSymbol, action: .command(.tool(tool))) : nil
+    static func sections(kinds: [FileKind], formats: [OutputFormat], tools: [FileTool], helper: ExtraTool?) -> [NotchSection] {
+        guard !kinds.isEmpty else { return withoutFiles }
+        var convert = formats.map { format in
+            NotchCard(title: format == .extract ? "Raspakuj" : format.title, symbolName: symbol(for: format), action: .command(.convert(format)))
         }
-        func format(_ format: OutputFormat, _ title: String? = nil) -> NotchCard? {
-            guard formats.contains(format) else { return nil }
-            return NotchCard(title: title ?? "U \(format.title)", symbolName: symbol(for: format), action: .command(.convert(format)))
+        if let helper {
+            convert.append(NotchCard(title: "Dodaj \(helper.name)", symbolName: "puzzlepiece.extension", action: .install(helper)))
         }
-        let realFormats = formats.filter { !ConversionCatalog.archiveFormats.contains($0) && $0 != .extract }
-        let convert = realFormats.isEmpty ? nil : NotchCard(title: "Konvertuj", symbolName: "arrow.triangle.2.circlepath", action: .formats)
-        let airDrop = NotchCard(title: "AirDrop", symbolName: "dot.radiowaves.left.and.right", action: .airDrop)
-        let shelf = NotchCard(title: "Na policu", symbolName: "tray.and.arrow.down", action: .command(.action(.newShelf)))
-        let install = helper.map { NotchCard(title: "Dodaj \($0.name)", symbolName: "puzzlepiece.extension", action: .install($0)) }
-
-        let wanted: [NotchCard?] = switch kind {
-        case .pdf:
-            isSeveral
-                ? [tool(.combinePDF), tool(.compressPDF), convert]
-                : [tool(.splitPDF), tool(.compressPDF), convert]
-        case .image: [convert, tool(.resize), tool(.compress)]
-        case .video: [tool(.trim), tool(.compressVideo), convert]
-        case .audio: [tool(.trim), convert, tool(.volume)]
-        case .document: [format(.pdf), format(.docx), install, airDrop]
-        case .spreadsheet: [format(.pdf), format(.xlsx), format(.csv), install, airDrop]
-        case .presentation: [format(.pdf), format(.png, "Slajdovi u slike"), format(.pptx), install, airDrop]
-        case .archive: [format(.extract, "Raspakuj"), airDrop, shelf]
-        case .subtitle, .ebook: [convert, airDrop, shelf]
-        case .folder, .other: [tool(.combinePDF), format(.zip), airDrop, shelf]
+        var work = tools.map { NotchCard(title: $0.shortName, symbolName: $0.systemImage, action: .command(.tool($0))) }
+        if kinds.allSatisfy({ $0 == .pdf }) {
+            work.append(NotchCard(title: "Format strane", symbolName: "doc.badge.gearshape", action: .papers))
         }
-        var seen: Set<NotchAction> = []
-        let ranked = wanted.compactMap { $0 }.filter { seen.insert($0.action).inserted }
-        let main = Array(ranked.prefix(mainCount))
-
-        let papers = kind == .pdf ? NotchCard(title: "Format strane", symbolName: "doc.badge.gearshape", action: .papers) : nil
-        let actions: [NotchCard] = FileAction.allCases.filter { $0 != .newShelf && $0 != .addToShelf }.map {
-            NotchCard(title: $0.serbianTitle, symbolName: $0.systemImage, action: .command(.action($0)))
-        }
-        seen = Set(main.map(\.action))
-        var rest = Array(ranked.dropFirst(mainCount))
-        if let papers { rest.append(papers) }
-        rest += tools.compactMap { tool($0) }
-        let general: [NotchCard?] = [convert, install, airDrop, shelf, format(.zip)]
-        rest += general.compactMap { $0 }
-        rest += actions
-        return Cards(main: main, more: rest.filter { seen.insert($0.action).inserted })
+        let actions = [NotchCard(title: "AirDrop", symbolName: "dot.radiowaves.left.and.right", action: .airDrop)]
+            + FileAction.allCases.filter { $0 != .addToShelf }.map {
+                NotchCard(title: $0.serbianTitle, symbolName: $0.systemImage, action: .command(.action($0)))
+            }
+        return [
+            NotchSection(title: convertTitle, cards: convert, style: .compact),
+            NotchSection(title: "Alati", cards: work, style: .compact),
+            NotchSection(title: "Radnje", cards: actions, style: .compact),
+        ].filter { !$0.cards.isEmpty }
     }
 
-    /// Every format, for the page behind "Konvertuj".
-    static func formatCards(_ formats: [OutputFormat]) -> [NotchCard] {
-        formats.map { NotchCard(title: $0.title, symbolName: symbol(for: $0), action: .command(.convert($0))) }
-    }
+    static let convertTitle = "Konvertuj"
 
     static let paperCards: [NotchCard] = PDFPageSize.Paper.allCases.map {
         NotchCard(title: $0.rawValue, symbolName: "doc", action: .paper($0))
@@ -173,10 +162,10 @@ extension FileTool {
         case .metadata, .pdfMetadata, .mediaMetadata: "Metapodaci"
         case .edit: "Podesi"
         case .annotate: "Označi"
-        case .addBackground: "Dodaj pozadinu"
+        case .addBackground: "Pozadina"
         case .crop, .cropVideo: "Iseci kadar"
         case .resize: "Veličina"
-        case .removeBackground: "Skini pozadinu"
+        case .removeBackground: "Bez pozadine"
         case .redact: "Zamuti"
         case .readQR: "Pročitaj QR"
         case .ocr: "Tekst iz slike"
@@ -198,9 +187,6 @@ extension FileTool {
         case .audioTags: "Oznake"
         }
     }
-
-    /// The wheel's symbol for the tool.
-    var notchSymbol: String { systemImage }
 }
 
 extension FileAction {
@@ -211,7 +197,7 @@ extension FileAction {
         case .share: "Podeli sa…"
         case .copy: "Kopiraj"
         case .move: "Premesti"
-        case .copyPath: "Kopiraj putanju"
+        case .copyPath: "Putanja"
         case .terminal: "Terminal"
         }
     }
