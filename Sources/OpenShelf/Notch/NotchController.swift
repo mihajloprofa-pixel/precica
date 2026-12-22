@@ -20,6 +20,7 @@ final class NotchController {
     private var captureImagesTask: Task<Void, Never>?
     private var isOpenForDrag = false
     private var isHoveringResult = false
+    var lastActions = LastActions.shared
     /// The shelf `model.urls` came from, if any.
     private var sourceShelfID: Shelf.ID?
     /// Open beside the wheel, which has the keyboard; the two close together.
@@ -82,11 +83,29 @@ final class NotchController {
         panel.makeKeyAndOrderFront(nil)
     }
 
-    /// Files if there are some, text if it was just copied, else screenshots.
+    /// Files if there are some, with the last action chosen; else the part used
+    /// last, or at first the copied text or screenshots.
     private func showBest(for urls: [URL], shelfID: Shelf.ID?) {
         showFiles(urls, shelfID: shelfID)
-        guard urls.isEmpty else { return }
-        if hasFreshText { showClipboard() } else { showCapture() }
+        guard urls.isEmpty else {
+            model.highlight = lastActions.index(in: model.pageCards.map(\.action), for: urls)
+            return
+        }
+        switch lastActions.quick {
+        case .capture, .captureText: showCapture()
+        case .windows: showWindows()
+        case .clipboard, .qr: showClipboard()
+        case .snippets: showSnippets()
+        case .monitor: showMonitor()
+        case nil: if hasFreshText { showClipboard() } else { showCapture() }
+        }
+    }
+
+    /// A click on a tab.
+    func choose(_ tab: NotchTab) {
+        // The other parts are remembered once something in them is used.
+        if tab == .monitor { lastActions.note(QuickAction.monitor) }
+        show(tab)
     }
 
     func show(_ tab: NotchTab) {
@@ -113,10 +132,11 @@ final class NotchController {
     }
 
     private func showCapture() {
-        model.highlight = nil
         model.canRepeatCapture = ScreenCapturer.shared.lastArea != nil
         model.recentCaptures = ScreenCapturer.recent(in: ScreenCapturer.folder, limit: NotchLayout.columns)
         model.page = .capture
+        let last = lastActions.capture
+        model.highlight = model.pageCards.firstIndex { card in last.map { card.action == .capture($0) } ?? false }
         captureImagesTask?.cancel()
         captureImagesTask = Task { [weak self, files = model.recentCaptures] in
             for file in files {
@@ -176,11 +196,13 @@ final class NotchController {
     }
 
     func show(_ window: OpenWindow) {
+        lastActions.note(QuickAction.windows)
         close()
         WindowSwitcher.show(window)
     }
 
     func moveHighlightedWindow(to place: WindowPlace) {
+        lastActions.note(QuickAction.windows)
         guard let index = model.highlight, model.windows.indices.contains(index) else { return }
         let window = model.windows[index]
         close()
@@ -193,6 +215,7 @@ final class NotchController {
 
     /// The highlighted window and the one in front, each on its half.
     func pairHighlightedWindow() {
+        lastActions.note(QuickAction.windows)
         guard let index = model.highlight, model.windows.indices.contains(index), let partner = model.windows.partner(of: index) else { return }
         let window = model.windows[index]
         close()
@@ -339,6 +362,7 @@ final class NotchController {
             close()
             onCommand?(command, urls, modifiers, shelfID)
         case .paper(let paper):
+            lastActions.note(.papers, for: urls)
             close()
             withRealFiles(urls) { files in
                 ConversionRunner.shared.run(title: "Format strane \(paper.rawValue)", jobs: files.map { [$0] }) { sources, progress in
@@ -346,6 +370,7 @@ final class NotchController {
                 }
             }
         case .airDrop:
+            lastActions.note(.airDrop, for: urls)
             close()
             withRealFiles(urls) { AirDrop.send($0) }
         case .plainText:
@@ -394,6 +419,7 @@ final class NotchController {
     // MARK: Screenshots
 
     func capture(_ mode: CaptureMode = .area) {
+        lastActions.note(mode)
         close()
         Task {
             // So the panel isn't in the picture.
@@ -457,12 +483,14 @@ final class NotchController {
     }
 
     func use(_ snippet: Snippet) {
+        lastActions.note(QuickAction.snippets)
         ClipboardHistory.shared.putDerivedText(snippet.text)
         close()
         Paster.paste()
     }
 
     func use(_ clip: ClipItem, pasting: Bool = true) {
+        lastActions.note(QuickAction.clipboard)
         guard ClipboardHistory.shared.copy(clip) else {
             ToastController.shared.show(Toast(systemImage: "exclamationmark.triangle", title: "Stavka više ne postoji"))
             return
@@ -478,6 +506,7 @@ final class NotchController {
     // MARK: QR code
 
     func copyQR() {
+        lastActions.note(QuickAction.qr)
         guard let png = QRMaker.png(for: model.qrText) else { return }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
@@ -498,6 +527,7 @@ final class NotchController {
     }
 
     private func writeQR(in folder: URL) -> URL? {
+        lastActions.note(QuickAction.qr)
         guard let png = QRMaker.png(for: model.qrText) else { return nil }
         let file = OutputNaming.uniqueURL(in: folder, baseName: "QR kod", pathExtension: "png")
         do {

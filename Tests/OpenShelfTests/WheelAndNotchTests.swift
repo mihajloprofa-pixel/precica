@@ -86,4 +86,73 @@ struct WheelAndNotchTests {
         #expect(notch.model.isPresented && notch.model.page == .monitor && !notch.isBesideWheel)
         notch.close()
     }
+
+    // MARK: Starting on the last action
+
+    private func emptyMemory() throws -> LastActions {
+        let name = "test." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        return LastActions(defaults: defaults)
+    }
+
+    @Test func theLastActionIsRememberedForEachKindOfFile() throws {
+        let last = try emptyMemory()
+        let pdf = [URL(fileURLWithPath: "/tmp/a.pdf")], image = [file], sheet = [URL(fileURLWithPath: "/tmp/a.csv")]
+        let actions: [NotchAction] = [.command(.convert(.png)), .command(.convert(.pdf)), .command(.tool(.splitPDF)), .airDrop]
+        #expect(last.index(in: actions, for: pdf) == nil)
+        last.note(.command(.tool(.splitPDF)), for: pdf)
+        last.note(.command(.convert(.pdf)), for: image)
+        #expect(last.index(in: actions, for: pdf) == 2)
+        #expect(last.index(in: actions, for: image) == 1)
+        // Nothing was done with a spreadsheet yet: the last action of all.
+        #expect(last.index(in: actions, for: sheet) == 1)
+        #expect(last.index(in: [.airDrop], for: sheet) == nil)
+        last.note(.airDrop, for: image)
+        #expect(last.index(in: actions, for: image) == 3)
+    }
+
+    @Test func theLastPartAndScreenshotAreRemembered() throws {
+        let last = try emptyMemory()
+        #expect(last.quick == nil && last.capture == nil)
+        last.note(CaptureMode.window)
+        #expect(last.quick == .capture && last.capture == .window)
+        last.note(CaptureMode.text)
+        #expect(last.quick == .captureText && last.capture == .text)
+        last.note(QuickAction.windows)
+        #expect(last.quick == .windows && last.capture == .text)
+    }
+
+    @Test func bothStartOnTheLastActionAndReturnRepeatsIt() throws {
+        notch.lastActions = try emptyMemory()
+        notch.lastActions.note(.command(.tool(.compress)), for: [file])
+        let formats: [OutputFormat] = [.png, .jpg]
+        let tools: [FileTool] = [.crop, .resize, .annotate, .removeBackground, .edit, .metadata, .redact, .compress, .ocr]
+        wheel.itemsProvider = { kind, _ in kind == .convert ? formats.map(WheelItem.convert) : kind == .tools ? tools.map(WheelItem.tool) : [] }
+        wheel.startingCommand = { [notch] urls, commands in
+            notch.lastActions.index(in: commands.map(NotchAction.command), for: urls).map { commands[$0] }
+        }
+        notch.join(wheel)
+        _ = notch.presentBesideWheel(for: [file], shelfID: nil)
+        #expect(notch.model.highlight.map { notch.model.pageCards[$0].action } == .command(.tool(.compress)))
+        wheel.presentForKeyboard(urls: [file], at: NSPoint(x: 300, y: 300))
+        #expect(wheel.model.page == 1)
+        #expect(wheel.model.highlighted?.item == .tool(.compress))
+        var ran: [WheelCommand] = []
+        wheel.onDrop = { item, _, _, _ in ran.append(item.command) }
+        _ = wheel.handleKey(key("\r", kVK_Return))
+        #expect(ran == [.tool(.compress)])
+    }
+
+    @Test func withNothingSelectedTheNotchOpensOnThePartUsedLast() throws {
+        notch.lastActions = try emptyMemory()
+        notch.lastActions.note(QuickAction.snippets)
+        _ = notch.presentBesideWheel(for: [], shelfID: nil)
+        #expect(notch.model.page == .snippets)
+        notch.lastActions.note(CaptureMode.window)
+        _ = notch.presentBesideWheel(for: [], shelfID: nil)
+        #expect(notch.model.page == .capture)
+        #expect(notch.model.highlight == 1)
+        notch.close()
+    }
 }

@@ -73,6 +73,8 @@ final class WheelController {
     /// keyboard wheel don't count. The last value is the shelf these files
     /// were dragged or selected from, if any.
     var onDrop: ((WheelItem, [URL], NSEvent.ModifierFlags, Shelf.ID?) -> Void)?
+    /// The wedge a keyboard wheel starts on, from everything it leads to.
+    var startingCommand: (([URL], [WheelCommand]) -> WheelCommand?)?
     /// A keyboard wheel closed: something ran, Esc, or a click elsewhere.
     var onKeyboardClosed: (() -> Void)?
     /// A number from 1 to 9 typed on a keyboard wheel while not searching;
@@ -336,10 +338,13 @@ final class WheelController {
 
     private func open(_ itemsByKind: [WheelKind: [WheelItem]], for urls: [URL], at location: NSPoint, sourceShelfID: Shelf.ID?) -> Bool {
         let available = WheelCycle.available { !(itemsByKind[$0] ?? []).isEmpty }
-        guard let first = available.first else { return false }
+        let commands = available.flatMap { itemsByKind[$0] ?? [] }.map(\.command)
+        let last = startingCommand?(urls, commands)
+        let lastKind = available.first { kind in itemsByKind[kind]?.contains { $0.command == last } == true }
+        guard let first = lastKind ?? available.first else { return false }
 
         endKeyboardMode(hidingWheel: true)
-        // Always the first wheel in Tab order. The shortcut's own modifiers are
+        // The wheel with the last action, else the first in Tab order. The shortcut's own modifiers are
         // usually still down; letting go of them isn't a tap that switches wheels.
         keyboardSession = KeyboardSession(
             urls: urls,
@@ -351,8 +356,23 @@ final class WheelController {
             searchCandidates: Self.searchCandidates(itemsByKind, available: available)
         )
         showKeyboardWheel(first, at: location)
-        takeKeyboard(hint: KeyboardWheelHint.opening(canSwitch: available.count > 1, hasOptions: hasOptions(first)))
+        if let last, let index = model.items.firstIndex(where: { $0.command == last }) {
+            start(at: index)
+            takeKeyboard(hint: KeyboardWheelHint.again(model.items[index].title))
+        } else {
+            takeKeyboard(hint: KeyboardWheelHint.opening(canSwitch: available.count > 1, hasOptions: hasOptions(first)))
+        }
         return true
+    }
+
+    /// Highlights item `index`, turning to its page.
+    private func start(at index: Int) {
+        let isPaged = model.pageCount > 1
+        if isPaged {
+            model.showPage(index / WheelPaging.itemsPerPage)
+            updateDropTargets()
+        }
+        setHighlight(isPaged ? index % WheelPaging.itemsPerPage : index)
     }
 
     /// After files were dropped on More or Back, keeps the wheel open on its

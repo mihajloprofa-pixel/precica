@@ -22,7 +22,7 @@ struct NotchView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 Color.clear.frame(height: model.topInset)
-                TabBar(current: model.page.tab, choose: controller.show)
+                TabBar(current: model.page.tab, choose: controller.choose)
                 header
                 page
                     .padding(.horizontal, NotchLayout.margin)

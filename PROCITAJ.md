@@ -1,4 +1,4 @@
-# Prečica 4.0.0
+# Prečica 4.1.0
 
 ## Instalacija
 U Terminalu: `sh ~/Downloads/Precica/napravi.sh` (ili putanja gde je folder). Skripta sklapa aplikaciju i otvara instalaciju.
@@ -18,6 +18,7 @@ Posle instalacije otvori Precica iz foldera Applications. Zatim u starim aplikac
 | ⇧, ⇧⌥ ili ⌃ dok vučeš fajl | Krug za konverziju, alate ili radnje |
 
 Kad su krug i notch otvoreni zajedno: strelice i slova rade u krugu, brojevi 1 do 9 u notchu, Esc zatvara oba.
+Oba kreću od poslednje radnje za tu vrstu fajla, pa je Enter ponavlja. Bez selekcije otvara se deo koji je poslednji korišćen.
 U samom notchu Tab ide na sledeću karticu: Fajl, Snimak, Prozori, Kopirano, Tekstovi, Monitor.
 Na kartici Prozori ⌘ i strelica raspoređuju prozor: levo, desno, ceo ekran (gore), dva uporedo (dole).
 

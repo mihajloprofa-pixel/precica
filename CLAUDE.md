@@ -4,7 +4,7 @@ Lična Mac aplikacija za jednog korisnika. Osnova je OpenShelf (MIT, vidi LICENS
 Modul i izvršni fajl se i dalje zovu `OpenShelf`; aplikacija je `Precica.app`, ID `local.mihajlo.precica`.
 
 ## Stanje
-Verzija 4.0.0: tri verzije iz plana i redizajn (krug i notch zajedno, kartice, zimsko staklo). Sklapa se i prolazi testove. Ručna provera (dole) još nije urađena.
+Verzija 4.1.0: tri verzije iz plana i redizajn (krug i notch zajedno, kartice, zimsko staklo). Sklapa se i prolazi testove. Ručna provera (dole) još nije urađena.
 
 1. `make check` proverava tipove, `make test` pušta testove (radi i bez Xcode-a, preko `scripts/test.sh`).
 2. `PRECICA_MATRIX=1 sh scripts/test.sh --filter PlanMatrixTests` proverava svaku konverziju iz plana na pravom fajlu. `PRECICA_IWORK=1` dodaje izvoz u Pages, Numbers i Keynote.
@@ -17,6 +17,7 @@ Verzija 4.0.0: tri verzije iz plana i redizajn (krug i notch zajedno, kartice, z
 - `Sources/OpenShelf/Clipboard/`: istorija kopiranja, šifrovanje, zabranjene aplikacije i reči
 - `Tools/QRMaker.swift`, `Tools/PDF/PDFPageSize.swift`, `Settings/NotchSettingsPane.swift`, `App/FirstLaunch.swift`
 - `App/Winter.swift`: boje, staklo i animacija za krug i notch. Otvaranje prečicom se ne animira.
+- `App/LastActions.swift`: poslednja radnja po vrsti fajla (samo naziv radnje, nikad ime fajla); krug i notch kreću od nje.
 - `NotchController.join` povezuje krug i notch; tastaturu ima krug dok se ne klikne notch. `NotchLayout.frames` daje i crtanje i pogađanje kartice pri prevlačenju, zato kartica Fajl ne sme da se skroluje.
 - `Capture/`: vrste snimka (`CaptureMode`), snimak ekrana i premeštanje u Trash posle 24 sata (samo fajlovi iz evidencije)
 - `Snippets/`: gotovi tekstovi (šifrovani istim ključem) i ćirilica/latinica

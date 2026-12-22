@@ -68,6 +68,9 @@ enum KeyboardWheelHint {
     /// Follows the opening hint: letters search every wedge the wheel leads to.
     static let search = "Kucaj za pretragu"
 
+    /// For a wheel that starts on the last action.
+    static func again(_ title: String) -> String { "Enter ponavlja: \(title)" }
+
     /// For a wheel that `canSwitch` to others with Tab, and whose wedges
     /// have options (see `OutputOptions`). The label has to fit above the
     /// wheel, so with options "Arrows choose" makes way.

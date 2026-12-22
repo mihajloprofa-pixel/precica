@@ -81,6 +81,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.selectedFiles() ?? ([], nil)
         }
         notch.join(wheel)
+        wheel.startingCommand = { urls, commands in
+            guard !urls.isEmpty else { return LastActions.shared.quick.map(WheelCommand.quick) }
+            return LastActions.shared.index(in: commands.map(NotchAction.command), for: urls).map { commands[$0] }
+        }
         notch.onNewShelf = { [weak self] in
             self?.shelves.newShelf()
         }
@@ -279,6 +283,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func run(_ command: WheelCommand, on urls: [URL], modifiers: NSEvent.ModifierFlags, sourceShelfID: Shelf.ID?) {
+        if case .quick(let action) = command {
+            LastActions.shared.note(action)
+        } else {
+            LastActions.shared.note(.command(command), for: urls)
+        }
         TourProgress.shared.record(.ran(command, urls, option: modifiers.contains(.option)))
         switch command {
         case .action(let action):
