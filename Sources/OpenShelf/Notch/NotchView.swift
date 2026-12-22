@@ -69,6 +69,8 @@ struct NotchView: View {
         case .clipboard: ClipboardPage(model: model, controller: controller)
         case .qr: QRPage(model: model, controller: controller)
         case .result: ResultPage(model: model, controller: controller)
+        case .windows: WindowsPage(model: model, controller: controller)
+        case .monitor: MonitorPage(monitor: model.monitor, controller: controller)
         case .snippets: SnippetsPage(model: model, controller: controller)
         case .snippetEditor: SnippetEditorPage(model: model, controller: controller)
         }

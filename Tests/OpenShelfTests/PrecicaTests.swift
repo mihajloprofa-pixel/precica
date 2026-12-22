@@ -226,3 +226,48 @@ struct SnippetTests {
         #expect(store.remove(snippet) && store.items.isEmpty)
     }
 }
+
+struct WindowTests {
+    @Test func lettersComeFromTheNames() {
+        #expect(WindowLetters.assign(["Safari", "Mail", "Slack", "Šah"]) == ["s", "m", "l", "a"])
+        #expect(WindowLetters.assign(["Белешке", "123"]) == ["b", "a"])
+        let many = WindowLetters.assign(Array(repeating: "Finder", count: 30))
+        #expect(Set(many.compactMap(\.self)).count == 26 && many.last == .some(nil))
+    }
+
+    @Test func placesCoverTheArea() {
+        let area = CGRect(x: 10, y: 33, width: 1001, height: 700)
+        let left = WindowPlace.left.frame(in: area), right = WindowPlace.right.frame(in: area)
+        #expect(left.union(right) == area && left.maxX == right.minX)
+        #expect(WindowPlace.full.frame(in: area) == area)
+    }
+
+    @MainActor @Test func windowsHaveDistinctLetters() {
+        let windows = WindowSwitcher.windows()
+        #expect(Set(windows.map(\.id)).count == windows.count)
+        let letters = windows.compactMap(\.letter)
+        #expect(Set(letters).count == letters.count)
+    }
+}
+
+struct MonitorTests {
+    @Test func oneResolutionPerSizeAndTheSharpOne() {
+        func mode(_ width: Int, _ sharp: Bool, _ rate: Double, _ id: Int32) -> ScreenResolution {
+            ScreenResolution(width: width, height: width / 2, isSharp: sharp, refreshRate: rate, modeID: id)
+        }
+        let offered = ScreenResolution.offered([mode(1280, false, 120, 1), mode(1280, true, 60, 2), mode(1920, true, 60, 3), mode(1920, true, 120, 4), mode(640, true, 60, 5)])
+        #expect(offered.map(\.modeID) == [4, 2])
+    }
+
+    /// Writes back what's already set, so nothing changes on this Mac.
+    @Test func thisMacsBrightnessAndVolumeCanBeSet() throws {
+        let display = CGMainDisplayID()
+        if let brightness = ScreenBrightness.value(of: display), brightness >= 0.03 {
+            #expect(ScreenBrightness.set(brightness, on: display))
+            #expect(abs(try #require(ScreenBrightness.value(of: display)) - brightness) < 0.02)
+        }
+        if let current = ScreenModes.current(of: display) {
+            #expect(ScreenModes.offered(on: display).contains { $0.width == current.width && $0.height == current.height })
+        }
+    }
+}

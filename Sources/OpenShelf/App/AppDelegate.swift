@@ -96,6 +96,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         GlobalHotKey.snippets.onPress = { [weak self] in
             self?.notch.toggleSnippets()
         }
+        GlobalHotKey.windows.onPress = { [weak self] in
+            self?.notch.toggleWindows()
+        }
         ScreenCapturer.shared.onCaptured = { [weak self] file in
             self?.notch.captured(file)
         }
@@ -103,7 +106,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let isClipboardFree = GlobalHotKey.clipboard.register(Preferences.shared.clipboardShortcut)
         let isCaptureFree = GlobalHotKey.capture.register(Preferences.shared.captureShortcut)
         let areSnippetsFree = GlobalHotKey.snippets.register(Preferences.shared.snippetsShortcut)
-        if !isNotchFree || !isClipboardFree || !isCaptureFree || !areSnippetsFree {
+        let areWindowsFree = GlobalHotKey.windows.register(Preferences.shared.windowsShortcut)
+        if ![isNotchFree, isClipboardFree, isCaptureFree, areSnippetsFree, areWindowsFree].allSatisfy(\.self) {
             ToastController.shared.show(
                 Toast(systemImage: "keyboard", title: "Prečica je zauzeta", subtitle: "Promeni je u Podešavanjima, kartica Notch"),
                 for: .seconds(5)

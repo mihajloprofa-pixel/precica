@@ -22,7 +22,7 @@ struct TrashedFile: Equatable, Sendable {
 @Observable
 final class NotchModel {
     enum Page: Equatable {
-        case cards, formats, papers, clipboard, qr, result, snippets, snippetEditor
+        case cards, formats, papers, clipboard, qr, result, snippets, snippetEditor, windows, monitor
     }
 
     var page = Page.cards
@@ -43,6 +43,10 @@ final class NotchModel {
     }
     var clipIndex = 0
 
+    var windows: [OpenWindow] = []
+    var windowImages: [CGWindowID: CGImage] = [:]
+    let monitor = MonitorModel()
+
     /// The text open in the editor.
     var draft = Snippet(title: "", text: "")
     var isNewDraft = true
@@ -61,7 +65,7 @@ final class NotchModel {
         case .cards: topCards + (showsMore ? cards.more : [])
         case .formats: NotchCatalog.formatCards(formats)
         case .papers: NotchCatalog.paperCards
-        case .clipboard, .qr, .result, .snippets, .snippetEditor: []
+        case .clipboard, .qr, .result, .snippets, .snippetEditor, .windows, .monitor: []
         }
     }
 
@@ -82,6 +86,8 @@ final class NotchModel {
         case .clipboard: "Kopirano"
         case .qr: "QR kod"
         case .result: result?.isCapture == true ? "Snimak ekrana" : "Gotovo"
+        case .windows: "Prozori"
+        case .monitor: "Monitor"
         case .snippets: "Gotovi tekstovi"
         case .snippetEditor: isNewDraft ? "Novi tekst" : "Izmeni tekst"
         }

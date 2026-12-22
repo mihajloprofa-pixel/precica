@@ -22,6 +22,9 @@ struct NotchSettingsPane: View {
                 LabeledContent("Gotovi tekstovi") {
                     ShortcutRecorder(combo: $preferences.snippetsShortcut, hotKey: .snippets, standard: .defaultSnippets)
                 }
+                LabeledContent("Prozori") {
+                    ShortcutRecorder(combo: $preferences.windowsShortcut, hotKey: .windows, standard: .defaultWindows)
+                }
                 Toggle("Otvori kad prevučem fajl do vrha ekrana", isOn: $preferences.opensNotchOnDrag)
             }
             Section {

@@ -19,6 +19,8 @@ struct KeyCombo: Equatable, Codable, Sendable {
     static let defaultCapture = KeyCombo(keyCode: UInt32(kVK_ANSI_2), modifiers: [.shift, .command], keyName: "2")
     /// Opens the saved texts. Clear of Rectangle's ⌃⌥ letters.
     static let defaultSnippets = KeyCombo(keyCode: UInt32(kVK_ANSI_S), modifiers: [.control, .option], keyName: "S")
+    /// Shows the open windows: ⌥Tab, beside macOS's own ⌘Tab.
+    static let defaultWindows = KeyCombo(keyCode: UInt32(kVK_Tab), modifiers: .option, keyName: "⇥")
     static let defaultOpenWheel = KeyCombo(keyCode: UInt32(kVK_Space), modifiers: [.control, .option], keyName: "Space")
 
     init(keyCode: UInt32, modifiers: NSEvent.ModifierFlags, keyName: String) {
@@ -118,6 +120,7 @@ final class GlobalHotKey {
     static let clipboard = GlobalHotKey(number: 3)
     static let capture = GlobalHotKey(number: 4)
     static let snippets = GlobalHotKey(number: 5)
+    static let windows = GlobalHotKey(number: 6)
 
     private let number: UInt32
 
@@ -132,6 +135,7 @@ final class GlobalHotKey {
         case 3: clipboard
         case 4: capture
         case 5: snippets
+        case 6: windows
         default: nil
         }
     }

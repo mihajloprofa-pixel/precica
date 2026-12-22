@@ -24,6 +24,10 @@ enum NotchAction: Hashable, Sendable {
     case saveSnippet
     /// Pastes what's copied in the other script.
     case transliterate
+    /// Shows the open windows.
+    case windows
+    /// Shows brightness, volume and resolution.
+    case monitor
     case newShelf
     /// Opens Settings where a free helper tool is installed.
     case install(ExtraTool)
@@ -61,6 +65,8 @@ enum NotchCatalog {
         NotchCard(title: "Ćirilica/latinica", symbolName: "character.book.closed", action: .transliterate),
     ]
     private static let screenCards = [
+        NotchCard(title: "Prozori", symbolName: "macwindow.on.rectangle", action: .windows),
+        NotchCard(title: "Monitor", symbolName: "display", action: .monitor),
         NotchCard(title: "Nova polica", symbolName: "tray", action: .newShelf),
         NotchCard(title: "Podešavanja", symbolName: "gearshape", action: .settings),
     ]

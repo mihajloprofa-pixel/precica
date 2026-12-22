@@ -20,6 +20,7 @@ final class Preferences {
         static let clipboardShortcut = "clipboardShortcut"
         static let captureShortcut = "captureShortcut"
         static let snippetsShortcut = "snippetsShortcut"
+        static let windowsShortcut = "windowsShortcut"
         static let trashesCaptures = "trashesCaptures"
         static let opensNotchOnDrag = "opensNotchOnDrag"
         static let keepsClipboard = "keepsClipboardHistory"
@@ -104,6 +105,11 @@ final class Preferences {
         didSet { defaults.set(Self.encode(snippetsShortcut), forKey: Key.snippetsShortcut) }
     }
 
+    /// Shows the open windows; nil is off.
+    var windowsShortcut: KeyCombo? {
+        didSet { defaults.set(Self.encode(windowsShortcut), forKey: Key.windowsShortcut) }
+    }
+
     /// Screenshots made here go to the Trash after a day.
     var trashesCaptures: Bool {
         didSet { defaults.set(trashesCaptures, forKey: Key.trashesCaptures) }
@@ -161,6 +167,7 @@ final class Preferences {
         clipboardShortcut = Self.decode(defaults.string(forKey: Key.clipboardShortcut), fallback: .defaultClipboard)
         captureShortcut = Self.decode(defaults.string(forKey: Key.captureShortcut), fallback: .defaultCapture)
         snippetsShortcut = Self.decode(defaults.string(forKey: Key.snippetsShortcut), fallback: .defaultSnippets)
+        windowsShortcut = Self.decode(defaults.string(forKey: Key.windowsShortcut), fallback: .defaultWindows)
         trashesCaptures = defaults.object(forKey: Key.trashesCaptures) as? Bool ?? true
         opensNotchOnDrag = defaults.object(forKey: Key.opensNotchOnDrag) as? Bool ?? true
         keepsClipboard = defaults.object(forKey: Key.keepsClipboard) as? Bool ?? true

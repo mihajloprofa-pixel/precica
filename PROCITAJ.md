@@ -1,4 +1,4 @@
-# Prečica 1.0.0
+# Prečica 3.0.0
 
 ## Instalacija
 U Terminalu: `sh ~/Downloads/Precica/napravi.sh` (ili putanja gde je folder). Skripta sklapa aplikaciju i otvara instalaciju.
@@ -11,12 +11,16 @@ Posle instalacije otvori Precica iz foldera Applications. Zatim u starim aplikac
 | --- | --- |
 | ⇧⌘Space | Notch sa karticama za selektovani fajl |
 | ⇧⌘V | Kopirano |
+| ⇧⌘2 | Snimak ekrana (Space bira ceo prozor) |
+| ⌃⌥S | Gotovi tekstovi |
+| ⌥Tab | Prozori; slovo prelazi na prozor |
 | ⌃⌥Space | Krug pored strelice |
 | 1 do 9 | Bira karticu |
 | ⇧, ⇧⌥ ili ⌃ dok vučeš fajl | Krug za konverziju, alate ili radnje |
 
 ## Dozvole
-- Accessibility: automatsko lepljenje i prepoznavanje Ordina u pregledaču
+- Screen Recording: snimci ekrana, sličice i naslovi prozora
+- Accessibility: automatsko lepljenje, prozori i prepoznavanje Ordina u pregledaču
 - Automation za Finder: koji su fajlovi selektovani
 
 ## Dodaci

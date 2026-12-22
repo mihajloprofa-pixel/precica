@@ -10,6 +10,7 @@ struct OpenShelfApp: App {
             Button("Otvori notch") { appDelegate.notch.toggle() }
             Button("Kopirano") { appDelegate.notch.toggleClipboard() }
             Button("Gotovi tekstovi") { appDelegate.notch.toggleSnippets() }
+            Button("Prozori") { appDelegate.notch.toggleWindows() }
             Button("Snimak ekrana") { appDelegate.notch.capture() }
             Toggle("Pamti kopirano", isOn: $preferences.keepsClipboard)
             Button("Obriši kopirano, osim zakačenog") { ClipboardHistory.shared.removeUnpinned() }
